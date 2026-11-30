@@ -1,3 +1,6 @@
+import 'package:wordweaver/screens/memory_dashboard_page.dart';
+import 'package:wordweaver/screens/memory_skill_review_page.dart';
+import 'package:wordweaver/models/memory_record.dart';
 import 'package:wordweaver/screens/memory_page.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/services/language_service.dart';
@@ -125,6 +128,7 @@ class _HomePageState extends State<HomePage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemoryPage())),
                 )),
+                const MemoryDashboardPreview(),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CollectionPage(phrases: true))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('Phrases'))),
@@ -305,6 +309,20 @@ class StartModesButton extends StatelessWidget {
                                 quizService,
                                 speaking: true,
                               );
+                            },
+                          ),
+                          _buildModeTile(
+                            sheetContext,
+                            icon: Icons.headphones,
+                            title: 'Listening recall',
+                            subtitle: 'Hear the target and type its translation ($count)',
+                            onTap: count == 0 ? null : () async {
+                              final pair = LanguageService().currentLanguagePair;
+                              if (pair == null) return;
+                              await VocabularyService().ready;
+                              final words = VocabularyService().getWordsForQuiz(pair.key, QuizSelection.activeTopics(pair.key).map((t)=>t.id).toList(),count);
+                              if (!context.mounted || words.isEmpty) return;
+                              Navigator.push(context,MaterialPageRoute(builder:(_)=>MemorySkillReviewPage(words:words,initialSkill:MemorySkill.listening)));
                             },
                           ),
                           _buildModeTile(

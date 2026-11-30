@@ -3,6 +3,25 @@ import 'package:wordweaver/models/vocabulary_word.dart';
 
 enum MemoryStatus { memorized, learning, notMemorized }
 
+enum MemorySkill { quiz, writing, speaking, listening, mnemonic, recall }
+
+extension MemorySkillLabel on MemorySkill {
+  String get label => switch(this) {
+    MemorySkill.quiz => 'Quiz', MemorySkill.writing => 'Writing',
+    MemorySkill.speaking => 'Speaking', MemorySkill.listening => 'Listening',
+    MemorySkill.mnemonic => 'Mnemonic', MemorySkill.recall => 'Recall',
+  };
+  static MemorySkill? fromMode(String mode) => switch(mode) {
+    'standard' || 'quiz' || 'quiz-touch' => MemorySkill.quiz,
+    'writing' || 'fill-word' || 'copy' => MemorySkill.writing,
+    'speaking' || 'speaking-quiz' || 'speaking-fill' => MemorySkill.speaking,
+    'listening' => MemorySkill.listening,
+    'mnemonic' => MemorySkill.mnemonic,
+    'memory-recall' || 'recall' => MemorySkill.recall,
+    _ => null,
+  };
+}
+
 class MemoryAttempt {
   const MemoryAttempt({
     required this.at, required this.correct, required this.mode,
@@ -104,6 +123,19 @@ class MemoryRecord {
   ]);
   String get key => keyFor(word);
   late final MemoryAssessment assessment = MemoryAssessment.evaluate(attempts);
+  List<MemoryAttempt> attemptsFor(MemorySkill? skill, {Set<String>? categories}) =>
+    attempts.where((a) => (skill == null || MemorySkillLabel.fromMode(a.mode) == skill) &&
+      (categories == null || categories.contains(a.topic))).toList();
+  bool hasSkill(MemorySkill skill) => attemptsFor(skill).isNotEmpty;
+  MemoryRecord? scoped({MemorySkill? skill, Set<String>? categories}) {
+    if (skill == null && categories == null) return this;
+    final events = attemptsFor(skill, categories: categories);
+    if (events.isEmpty && !(legacy && skill == null &&
+        (categories == null || topics.any(categories.contains)))) return null;
+    final scopedTopics = <String>{...events.map((a)=>a.topic),
+      if (legacy && skill == null) ...topics.where((t)=>categories == null || categories.contains(t))};
+    return MemoryRecord(word:word,topics:scopedTopics,attempts:events,legacy:legacy && skill == null);
+  }
   int get correct => attempts.where((a) => !a.assisted && a.correct).length;
   int get wrong => attempts.where((a) => !a.assisted && !a.correct).length;
   int get assisted => attempts.where((a) => a.assisted).length;

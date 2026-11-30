@@ -1,3 +1,5 @@
+import 'package:wordweaver/screens/memory_dashboard_page.dart';
+import 'package:wordweaver/screens/memory_skill_review_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:wordweaver/models/memory_record.dart';
@@ -5,8 +7,6 @@ import 'package:wordweaver/models/language.dart';
 import 'package:wordweaver/services/word_mistake_service.dart';
 import 'package:wordweaver/services/topic_service.dart';
 import 'package:wordweaver/services/language_service.dart';
-import 'package:wordweaver/services/stats_service.dart';
-import 'package:wordweaver/services/mnemonic_progress_service.dart';
 
 String memoryLabel(MemoryStatus status) => switch(status) {
   MemoryStatus.memorized => 'Memorized',
@@ -41,6 +41,7 @@ class _MemoryPageState extends State<MemoryPage> {
   bool _ready = false;
   String _pair = '', _query = '', _kind = '';
   final Set<MemoryStatus> _states = {};
+  MemorySkill? _skill;
   Set<String>? _categories;
 
   @override
@@ -104,7 +105,7 @@ class _MemoryPageState extends State<MemoryPage> {
                 leading:Icon(a.assisted?Icons.visibility_outlined:a.correct?Icons.check_circle_outline:Icons.cancel_outlined,
                   color:a.assisted?Colors.grey:a.correct?memoryColor(MemoryStatus.memorized):memoryColor(MemoryStatus.notMemorized)),
                 title:Text(a.assisted?'Assisted · not scored':a.correct?'Correct':'Incorrect'),
-                subtitle:Text(a.mode+' · '+memoryDate(a.at)+'\n'+memoryTopic(a.topic)+(a.subtopic.isEmpty?'':' / '+a.subtopic)));
+                subtitle:Text((MemorySkillLabel.fromMode(a.mode)?.label??a.mode)+' · '+memoryDate(a.at)+'\n'+memoryTopic(a.topic)+(a.subtopic.isEmpty?'':' / '+a.subtopic)));
             })),
         ])),
       )));
@@ -112,14 +113,15 @@ class _MemoryPageState extends State<MemoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar:AppBar(title:const Text('Memory Recall'),centerTitle:true),
+    return Scaffold(appBar:AppBar(title:const Text('Memory Recall'),centerTitle:true,actions:[IconButton(tooltip:'Progress dashboard',icon:const Icon(Icons.bar_chart),onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MemoryDashboardPage())))]),
       body:!_ready?const Center(child:CircularProgressIndicator()):ListenableBuilder(listenable:_service,builder:(context,_){
         final all=_service.memoryRecords;
         final pairs=all.map((r)=>r.word.languagePairKey).toSet().toList()..sort();
         final pair=pairs.contains(_pair)?_pair:'';
         final scope=all.where((r)=>(pair.isEmpty||r.word.languagePairKey==pair)&&(_kind.isEmpty||r.word.kind==_kind)).toList();
-        final cats=scope.expand((r)=>r.topics).toSet().toList()..sort((a,b)=>memoryTopic(a).compareTo(memoryTopic(b)));
-        final categoryScope=scope.where((r)=>_categories==null||r.topics.any(_categories!.contains)).toList();
+        final skillScope=scope.map((r)=>r.scoped(skill:_skill)).whereType<MemoryRecord>().toList();
+        final cats=skillScope.expand((r)=>r.topics).toSet().toList()..sort((a,b)=>memoryTopic(a).compareTo(memoryTopic(b)));
+        final categoryScope=scope.map((r)=>r.scoped(skill:_skill,categories:_categories)).whereType<MemoryRecord>().toList();
         final counts={for(final status in MemoryStatus.values) status:categoryScope.where((r)=>r.assessment.status==status).length};
         final visible=categoryScope.where((r)=>(_states.isEmpty||_states.contains(r.assessment.status))&&
           (_query.isEmpty||[r.word.sourceWord,r.word.targetWord,...r.topics.map(memoryTopic),r.word.subtopic].join(' ').toLowerCase().contains(_query))).toList()
@@ -142,7 +144,12 @@ class _MemoryPageState extends State<MemoryPage> {
               items:const [DropdownMenuItem(value:'',child:Text('Words + phrases')),DropdownMenuItem(value:'word',child:Text('Words')),DropdownMenuItem(value:'phrase',child:Text('Phrases'))],
               onChanged:(v)=>setState((){_kind=v??'';_categories=null;}))),
           ]),
-          const SizedBox(height:8),
+          const SizedBox(height:4),
+          DropdownButton<MemorySkill?>(isExpanded:true,value:_skill,
+            items:[const DropdownMenuItem<MemorySkill?>(value:null,child:Text('All skills · combined memory')),
+              for(final skill in MemorySkill.values) DropdownMenuItem<MemorySkill?>(value:skill,child:Text(skill.label))],
+            onChanged:(v)=>setState((){_skill=v;_categories=null;})),
+          const SizedBox(height:4),
           Wrap(spacing:6,runSpacing:4,children:[
             FilterChip(label:const Text('All'),selected:_states.isEmpty,onSelected:(_)=>setState(_states.clear)),
             for(final status in MemoryStatus.values)
@@ -173,59 +180,10 @@ class _MemoryPageState extends State<MemoryPage> {
               trailing:const Icon(Icons.chevron_right),
             ));
           })),
-          FilledButton(onPressed:visible.isEmpty?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_MemoryReviewPage(rows:visible))),
-            child:Text('Recall ('+visible.length.toString()+')')),
+          FilledButton(onPressed:visible.isEmpty?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>MemorySkillReviewPage(words:visible.map((r)=>r.word).toList(),initialSkill:_skill??MemorySkill.recall))),
+            child:Text('Practice ('+visible.length.toString()+')')),
         ])));
       }));
   }
 }
 
-class _MemoryReviewPage extends StatefulWidget {
-  const _MemoryReviewPage({required this.rows});
-  final List<MemoryRecord> rows;
-  @override
-  State<_MemoryReviewPage> createState()=>_MemoryReviewPageState();
-}
-class _MemoryReviewPageState extends State<_MemoryReviewPage> {
-  int _index=0, _correct=0;
-  bool _revealed=false,_busy=false;
-  Future<void> _answer(bool correct) async {
-    if(_busy||!_revealed)return;
-    setState(()=>_busy=true);
-    final word=widget.rows[_index].word;
-    await WordMistakeService().recordAnswer(word:word,isCorrect:correct,mode:'memory-recall');
-    await StatsService().recordAnswer(isCorrect:correct,topicId:word.topic,languagePairKey:word.languagePairKey);
-    await MnemonicProgressService().record(word,correct);
-    if(!mounted)return;
-    setState((){if(correct)_correct++;_index++;_revealed=false;_busy=false;});
-  }
-  @override
-  Widget build(BuildContext context){
-    final done=_index>=widget.rows.length;
-    return Scaffold(appBar:AppBar(title:const Text('Memory Recall'),centerTitle:true),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(24),child:done?
-        Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          const Icon(Icons.check_circle_outline,size:48),
-          const SizedBox(height:16),Text('Review complete',style:Theme.of(context).textTheme.headlineSmall),
-          Text(_correct.toString()+' / '+widget.rows.length.toString()+' recalled'),
-          const SizedBox(height:20),FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Back to Memory')),
-        ])):
-        Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text((_index+1).toString()+' / '+widget.rows.length.toString(),textAlign:TextAlign.center),
-          const SizedBox(height:8),LinearProgressIndicator(value:_index/widget.rows.length),
-          const SizedBox(height:16),Text(memoryPair(widget.rows[_index].word.languagePairKey),textAlign:TextAlign.center),
-          Expanded(child:Card(elevation:0,child:InkWell(onTap:_revealed?null:()=>setState(()=>_revealed=true),child:Padding(padding:const EdgeInsets.all(20),
-            child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Text(widget.rows[_index].word.sourceWord,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height:24),
-              if(_revealed)Text(widget.rows[_index].word.targetWord,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
-            ]))))),
-          const SizedBox(height:16),
-          if(!_revealed)FilledButton(onPressed:()=>setState(()=>_revealed=true),child:const Text('Reveal answer'))
-          else Row(children:[
-            Expanded(child:OutlinedButton(onPressed:_busy?null:()=>_answer(false),child:const Text('Again'))),
-            const SizedBox(width:12),Expanded(child:FilledButton(onPressed:_busy?null:()=>_answer(true),child:const Text('Remembered'))),
-          ]),
-        ]))));
-  }
-}

@@ -300,7 +300,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
     return buffer.toString();
   }
 
-  Future<void> _submitAnswer() async {
+  Future<void> _submitAnswer({bool spoken = false}) async {
     if (questions == null || questions!.isEmpty) return;
     if (hasAnswered) return;
     final q = questions![currentQuestionIndex];
@@ -327,7 +327,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
       languagePairKey: widget.languagePair.key,
     );
     await WordMistakeService().recordAnswer(
-      word: q.word, isCorrect: isCorrect, mode: 'writing',
+      word: q.word, isCorrect: isCorrect, mode: spoken ? 'speaking-fill' : 'fill-word',
       assisted: _memoryAssisted || (_revealed.isNotEmpty && _revealed.every((v) => v)),
     );
   }
@@ -352,7 +352,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
         });
         if (cleaned.isEmpty) return;
         _answerController.text = cleaned;
-        await _submitAnswer();
+        await _submitAnswer(spoken: true);
       },
     );
   }

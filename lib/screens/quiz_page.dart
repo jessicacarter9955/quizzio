@@ -172,41 +172,18 @@ class _QuizPageState extends State<QuizPage> {
     return buffer.toString();
   }
 
-  int _similarityScore(String a, String b) {
-    final len = a.length < b.length ? a.length : b.length;
-    var score = 0;
-    for (var i = 0; i < len; i++) {
-      if (a[i] == b[i]) score++;
-    }
-    return score;
-  }
-
   void _applySpokenQuizAnswer(String spoken) {
-    if (questions == null || questions!.isEmpty) return;
+    if (questions == null || questions!.isEmpty || hasAnswered) return;
     final q = questions![currentQuestionIndex];
-    final options =
-        _currentShuffledAnswers ?? [q.correctAnswer, ...q.wrongAnswers];
-    if (options.isEmpty) return;
-
-    final spokenNorm = _normalizeSpoken(spoken);
-    String best = options.first;
-    var bestScore = -1;
-
-    for (final opt in options) {
-      final optNorm = _normalizeSpoken(_displayAnswer(opt));
-      if (optNorm == spokenNorm) {
-        best = opt;
-        bestScore = 999;
-        break;
-      }
-      final score = _similarityScore(optNorm, spokenNorm);
-      if (score > bestScore) {
-        bestScore = score;
-        best = opt;
-      }
+    final options = _currentShuffledAnswers ?? [q.correctAnswer, ...q.wrongAnswers];
+    final normalized = _normalizeSpoken(spoken);
+    // Do not turn unrecognized speech into a guessed multiple-choice answer.
+    final exact = options.where((o) => _normalizeSpoken(_displayAnswer(o)) == normalized).toList();
+    if (exact.length != 1) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No unique option recognized. Please try again.')));
+      return;
     }
-
-    handleAnswer(best);
+    handleAnswer(exact.single, spoken: true);
   }
 
   Future<void> _startSpeechAnswer() async {
@@ -243,7 +220,7 @@ class _QuizPageState extends State<QuizPage> {
     ));
   }
 
-  void handleAnswer(String answer) {
+  void handleAnswer(String answer, {bool spoken = false}) {
     if (hasAnswered) return;
     final question = questions![currentQuestionIndex];
     final correct = answer == question.correctAnswer;
@@ -265,7 +242,7 @@ class _QuizPageState extends State<QuizPage> {
     WordMistakeService().recordAnswer(
       word: question.word,
       isCorrect: correct,
-      mode: 'standard',
+      mode: spoken ? 'speaking-quiz' : 'quiz-touch',
     );
   }
 

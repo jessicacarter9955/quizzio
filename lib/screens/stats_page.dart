@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/memory_dashboard_page.dart';
 import 'package:wordweaver/screens/widgets/web_progress_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -242,6 +243,8 @@ class _StatsPageState extends State<StatsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const MemoryDashboardPreview(),
+                      const SizedBox(height: 16),
                       const WebProgressSummary(),
                       const SizedBox(height: 24),
                       Text(
