@@ -1,7 +1,6 @@
-import 'dart:convert';
+import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/models/vocabulary_word.dart';
 import 'package:wordweaver/services/grammar_practice_service.dart';
 import 'package:wordweaver/services/pattern_engine.dart';
@@ -27,8 +26,8 @@ class PatternMnemonicPage extends StatefulWidget {
 }
 
 class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
-  static const storeKey = 'wordweaver.mnemonic.321.v1';
-  Map<String, dynamic> _saved = {};
+  final _progress = MnemonicProgressService();
+  bool _busy = false;
   int _index = 0;
   bool _showAnswer = false;
   bool _loaded = false;
@@ -44,56 +43,24 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    try { _saved = jsonDecode(prefs.getString(storeKey) ?? '{}') as Map<String, dynamic>; }
-    catch (_) { _saved = {}; }
+    await _progress.ready;
     if (mounted) setState(() => _loaded = true);
   }
 
   String _key(VocabularyWord w) => PatternEngine.identity(w);
-  Map<String, dynamic> _review(VocabularyWord w) {
-    final saved = _saved[_key(w)];
-    return saved is Map<String, dynamic>
-        ? saved : <String, dynamic>{'stage': 0, 'hits': 0, 'due': null};
-  }
-
-  bool _due(VocabularyWord w) {
-    if (widget.forcePractice) return !_practiceReviewed.contains(_key(w));
-    final r = _review(w);
-    final due = DateTime.tryParse((r['due'] ?? '').toString());
-    return (r['stage'] ?? 0) < 3 &&
-        (due == null || !due.isAfter(DateTime.now()));
-  }
+  bool _due(VocabularyWord w) => widget.forcePractice ? !_practiceReviewed.contains(_key(w)) : _progress.due(w);
 
   List<VocabularyWord> get _pending =>
-      widget.words.where(_due).toList();
+      (widget.words.where(_due).toList()..sort(_progress.compare));
 
-  Future<void> _rate(bool remembered) async {
+  Future<void> _rate(bool remembered, [String rating = 'good']) async {
     final pending = _pending;
     if (pending.isEmpty) return;
     final word = pending[_index.clamp(0, pending.length - 1)];
-    final r = Map<String, dynamic>.from(_review(word));
-    var stage = (r['stage'] as num?)?.toInt() ?? 0;
-    var hits = (r['hits'] as num?)?.toInt() ?? 0;
-    if (!remembered) {
-      stage = 0; hits = 0;
-      r['due'] = DateTime.now().add(const Duration(minutes: 5)).toIso8601String();
-    } else if (stage < 3) {
-      hits++;
-      const targets = [3, 2, 1];
-      if (hits >= targets[stage.clamp(0, 2)]) {
-        stage++; hits = 0;
-        r['due'] = stage == 3 ? null :
-          DateTime.now().add(Duration(days: stage == 1 ? 7 : 14)).toIso8601String();
-      } else {
-        r['due'] = null;
-      }
-    }
-    r['stage'] = stage; r['hits'] = hits;
-    _saved[_key(word)] = r;
+    if (_busy) return;
+    _busy = true;
+    await _progress.record(word, remembered, rating: rating);
     if (widget.forcePractice) _practiceReviewed.add(_key(word));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(storeKey, jsonEncode(_saved));
     if (remembered) { _correct++; } else { _wrong++; }
     await StatsService().recordAnswer(
       isCorrect: remembered,
@@ -119,6 +86,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
     }
     if (!mounted) return;
     setState(() {
+      _busy = false;
       _showAnswer = false;
       final next = _pending;
       if (next.isEmpty) _index = 0;
@@ -133,12 +101,12 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final pending = _pending;
-    final done = widget.words.where((w) => (_review(w)['stage'] ?? 0) == 3).length;
+    final done = widget.words.where(_progress.mastered).length;
     final waiting = widget.forcePractice
         ? 0 : widget.words.length - pending.length - done;
     final current = pending.isEmpty ? null : pending[_index.clamp(0, pending.length - 1)];
-    final stage = current == null ? 0 : (_review(current)['stage'] as num?)?.toInt() ?? 0;
-    final hits = current == null ? 0 : (_review(current)['hits'] as num?)?.toInt() ?? 0;
+    final stage = current == null ? 0 : _progress.count(current, 'w1') < 3 ? 0 : _progress.count(current, 'w2') < 2 ? 1 : 2;
+    final hits = current == null ? 0 : _progress.count(current, ['w1','w2','w3'][stage]);
     return Scaffold(
       appBar: AppBar(title: const Text('Mnemonic · 3·2·1'), centerTitle: true),
       body: SafeArea(
@@ -194,16 +162,9 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
               if (!_showAnswer)
                 FilledButton(onPressed: () => setState(() => _showAnswer = true),
                   child: const Text('Reveal answer'))
-              else Row(children: [
-                Expanded(child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFB8BC),
-                    foregroundColor: const Color(0xFF711622),
-                  ),
-                  onPressed: () => _rate(false), child: const Text('Again'))),
-                const SizedBox(width: 12),
-                Expanded(child: FilledButton(
-                  onPressed: () => _rate(true), child: const Text('Remembered'))),
+              else Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                for (final r in ['Again', 'Hard', 'Good', 'Easy'])
+                  OutlinedButton(onPressed: _busy ? null : () => _rate(r != 'Again', r.toLowerCase()), child: Text(r)),
               ]),
               const SizedBox(height: 16),
             ],

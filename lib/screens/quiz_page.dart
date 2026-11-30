@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/language_pair.dart';
@@ -22,6 +23,7 @@ class QuizPage extends StatefulWidget {
   final int answerOptionCount;
   final List<QuizQuestion>? initialQuestions;
   final bool speakingMode;
+  final bool ankiReview;
 
   const QuizPage({
     super.key,
@@ -31,6 +33,7 @@ class QuizPage extends StatefulWidget {
     this.answerOptionCount = 3,
     this.initialQuestions,
     this.speakingMode = false,
+    this.ankiReview = false,
   });
 
   @override
@@ -70,12 +73,13 @@ class _QuizPageState extends State<QuizPage> {
 
   String _displayAnswer(String raw) {
     final grammar = GrammarPracticeService();
-    if (!grammar.active) return raw;
+    if (!grammar.active || questions?[currentQuestionIndex].word.kind == 'phrase') return raw;
     return grammar.format(widget.languagePair.targetLanguage.code, raw) ?? raw;
   }
 
   Future<void> _prepareQuiz() async {
     await _savedWordsService.ready;
+    await MnemonicProgressService().ready;
     final grammar = GrammarPracticeService();
     await grammar.ready;
     if (!mounted) return;
@@ -83,6 +87,7 @@ class _QuizPageState extends State<QuizPage> {
       setState(() {
         questions = grammar.active
             ? widget.initialQuestions!.where((q) => grammar.isEligible(q.word)).map((q) {
+                if (q.word.kind == 'phrase') return q;
                 final code = widget.languagePair.targetLanguage.code;
                 final wrong = q.wrongAnswers.where((answer) =>
                   grammar.format(code, answer) != null).toList();
@@ -251,6 +256,7 @@ class _QuizPageState extends State<QuizPage> {
         incorrectAnswers++;
       }
     });
+    if (!widget.ankiReview) { MnemonicProgressService().record(question.word, correct); }
     _statsService.recordAnswer(
       isCorrect: correct,
       topicId: question.topic,
@@ -261,6 +267,16 @@ class _QuizPageState extends State<QuizPage> {
       isCorrect: correct,
       mode: 'standard',
     );
+  }
+
+  bool _ratingBusy = false;
+  Future<void> _ankiNext(String rating) async {
+    if (_ratingBusy || !hasAnswered) return;
+    _ratingBusy = true;
+    final question = questions![currentQuestionIndex];
+    await MnemonicProgressService().record(question.word, selectedAnswer == question.correctAnswer, rating: rating);
+    if (mounted) await nextQuestion();
+    _ratingBusy = false;
   }
 
   Future<void> nextQuestion() async {
@@ -518,7 +534,12 @@ class _QuizPageState extends State<QuizPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (hasAnswered)
+              if (hasAnswered && widget.ankiReview)
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final r in ['Again', 'Hard', 'Good', 'Easy'])
+                    OutlinedButton(onPressed: () => _ankiNext(r.toLowerCase()), child: Text(r)),
+                ]),
+              if (hasAnswered && !widget.ankiReview)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(

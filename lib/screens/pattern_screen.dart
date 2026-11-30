@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +38,8 @@ class _PatternScreenState extends State<PatternScreen> {
   final WordDifficultyService _difficultyService = WordDifficultyService();
   final SavedWordsService _savedService = SavedWordsService();
   bool _all = true;
+  bool _dueFirst = true;
+  bool _anki = false;
   bool _phrases = false;
   String _search = '';
   bool _loading = true;
@@ -54,6 +57,7 @@ class _PatternScreenState extends State<PatternScreen> {
 
   Future<void> _load() async {
     try {
+      await MnemonicProgressService().ready;
       if (widget.reviewWords != null && widget.reviewPair != null) {
         await TopicService().ready;
         if (!mounted) return;
@@ -107,6 +111,7 @@ class _PatternScreenState extends State<PatternScreen> {
     final filtered = PatternEngine.selectedWords(_checked)
         .where(_matchesDifficulty)
         .toList();
+    if (_dueFirst) { filtered.sort(MnemonicProgressService().compare); }
     if (_all) return filtered;
     final maximum = int.tryParse(_maxController.text);
     // An empty maximum means no cap; a positive value limits the quiz.
@@ -242,7 +247,8 @@ class _PatternScreenState extends State<PatternScreen> {
         topic: word.topic,
       ));
     }
-    return result..shuffle(random);
+    if (!_dueFirst) result.shuffle(random);
+    return result;
   }
 
   void _startQuiz() {
@@ -256,6 +262,7 @@ class _PatternScreenState extends State<PatternScreen> {
         questionCount: selected.length,
         answerOptionCount: 3,
         initialQuestions: _makeQuiz(selected),
+        ankiReview: _anki,
       ),
     ));
   }
@@ -266,7 +273,7 @@ class _PatternScreenState extends State<PatternScreen> {
     Navigator.push(context, MaterialPageRoute(
       builder: (_) => PatternMnemonicPage(
           words: selected.where(GrammarPracticeService().isEligible).toList(),
-          pairKey: pair.key),
+          pairKey: pair.key, forcePractice: !_dueFirst),
     ));
   }
 

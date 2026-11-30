@@ -48,9 +48,9 @@ class PatternEngine {
       String key;
       switch (mode) {
         case PatternMode.prefix:
-          key = text.length <= depth ? text : String.fromCharCodes(chars.take(depth));
+          key = chars.length <= depth ? text : String.fromCharCodes(chars.take(depth));
         case PatternMode.suffix:
-          key = text.length <= depth ? text : String.fromCharCodes(chars.skip(chars.length - depth));
+          key = chars.length <= depth ? text : String.fromCharCodes(chars.skip(chars.length - depth));
         case PatternMode.letters:
           key = chars.length.toString();
         case PatternMode.words:
