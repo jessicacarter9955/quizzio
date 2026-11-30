@@ -21,6 +21,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.38.5'
+          cache: true
       - name: Build original and published web vocabulary
         run: |
           python3 tools/build_quizlab_corpus.py
