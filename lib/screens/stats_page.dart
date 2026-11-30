@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/widgets/web_progress_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wordweaver/services/stats_service.dart';
@@ -241,6 +242,8 @@ class _StatsPageState extends State<StatsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const WebProgressSummary(),
+                      const SizedBox(height: 24),
                       Text(
                         'Quick stats',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(

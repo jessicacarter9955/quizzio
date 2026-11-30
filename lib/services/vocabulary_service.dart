@@ -61,7 +61,7 @@ class VocabularyService extends ChangeNotifier {
     final seen = <String>{};
     for (final words in languageVocab.values) {
       for (final w in words) {
-        seen.add('${w.topic}\u0001${w.sourceWord.toLowerCase()}\u0001${w.targetWord.toLowerCase()}');
+        seen.add('${w.kind}|${w.topic}\u0001${w.sourceWord.toLowerCase()}\u0001${w.targetWord.toLowerCase()}');
       }
     }
     for (final raw in _originalQuizLabTerms) {
@@ -72,7 +72,8 @@ class VocabularyService extends ChangeNotifier {
       final to = (t[codes[1]] ?? '').toString().trim();
       if (from.isEmpty || to.isEmpty) continue;
       final topic = quizLabTopicId((raw['category'] ?? 'General').toString());
-      if (!seen.add('${topic}\u0001${from.toLowerCase()}\u0001${to.toLowerCase()}')) continue;
+      final kind = raw['kind'] == 'phrase' ? 'phrase' : 'word';
+      if (!seen.add('${kind}|${topic}\u0001${from.toLowerCase()}\u0001${to.toLowerCase()}')) continue;
       languageVocab.putIfAbsent(topic, () => <VocabularyWord>[]).add(
         VocabularyWord(
           id: raw['id'].toString(),
@@ -81,7 +82,7 @@ class VocabularyService extends ChangeNotifier {
           languagePairKey: languagePairKey,
           topic: topic,
           createdAt: DateTime.utc(2026, 1, 1),
-          kind: (raw['kind'] ?? 'word').toString(),
+          kind: kind,
           subtopic: (raw['subtopic'] ?? '').toString(),
         ),
       );
@@ -343,7 +344,7 @@ class VocabularyService extends ChangeNotifier {
     for (final words in (_vocabulary[languagePairKey] ?? {}).values) {
       for (final word in words) {
         if (kind != null && word.kind != kind) continue;
-        final key = '\u0024{word.kind}|\u0024{word.sourceWord.trim().toLowerCase()}|\u0024{word.targetWord.trim().toLowerCase()}';
+        final key = '${word.kind}|${word.sourceWord.trim().toLowerCase()}|${word.targetWord.trim().toLowerCase()}';
         unique.putIfAbsent(key, () => word);
       }
     }

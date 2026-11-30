@@ -24,7 +24,8 @@ class QuizSelection {
         ? available
         : available.where((t) => selected.contains(t.id)).toList();
     final single = focusOnOne ?? QuizService().topicMode == 'single';
-    return single ? filtered.take(1).toList() : filtered;
+    final playable = filtered.isEmpty ? available : filtered;
+    return single ? playable.take(1).toList() : playable;
   }
 
   static int wordCount(String? pairKey, Iterable<String> topicIds) {

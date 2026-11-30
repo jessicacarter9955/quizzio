@@ -69,7 +69,7 @@ class _CollectionPageState extends State<CollectionPage> {
   List<String> _pairs() {
     if (widget.phrases) {
       final source = LanguageService().sourceLanguage.code;
-      final available = Language.supported.where((l) => l.code != source && vocabulary.getPairWordCount(source, l.code) > 0);
+      final available = Language.supported.where((l) => l.code != source && vocabulary.getCatalogWords('${source}_${l.code}', kind: 'phrase').isNotEmpty);
       return available.map((l) => '${source}_${l.code}').toList();
     }
     final result = <String>{};
@@ -149,12 +149,12 @@ class _CollectionPageState extends State<CollectionPage> {
             return (_category.isEmpty || w.topic == _category) &&
               (_filters.isEmpty || _filters.contains(ratings.getDifficulty(e.original))) &&
               (_search.isEmpty || w.sourceWord.toLowerCase().contains(_search) ||
-                w.targetWord.toLowerCase().contains(_search));
+                w.targetWord.toLowerCase().contains(_search) || _topic(w.topic).toLowerCase().contains(_search) || w.subtopic.toLowerCase().contains(_search));
           }).toList();
           entries.sort((a,b) {
             final x = a.display.sourceWord.toLowerCase(), y = b.display.sourceWord.toLowerCase();
             final compare = switch(_sort) {
-              'length' => x.runes.length.compareTo(y.runes.length),
+              'length' => RegExp(r'\p{L}', unicode:true).allMatches(x).length.compareTo(RegExp(r'\p{L}', unicode:true).allMatches(y).length),
               'difficulty' => _rank(ratings.getDifficulty(a.original)).compareTo(_rank(ratings.getDifficulty(b.original))),
               _ => x.compareTo(y),
             };
@@ -176,6 +176,7 @@ class _CollectionPageState extends State<CollectionPage> {
               TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true,
                 border: OutlineInputBorder()), onChanged: (v) => setState(() => _search = v.trim().toLowerCase())),
               const SizedBox(height: 8),
+              Wrap(spacing: 10, runSpacing: 4, children: [for (final d in WordDifficulty.values) Text('${d.name}: ${all.where((e) => ratings.getDifficulty(e.original)==d).length}', style: Theme.of(context).textTheme.labelSmall)]),
               Wrap(spacing: 5, runSpacing: 3, children: [
                 FilterChip(label: const Text('All'), selected: _filters.isEmpty, onSelected: (_) => setState(() => _filters.clear())),
                 for (final d in [WordDifficulty.hard, WordDifficulty.medium, WordDifficulty.easy, null])

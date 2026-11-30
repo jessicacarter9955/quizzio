@@ -13,7 +13,7 @@ import 'package:wordweaver/services/topic_service.dart';
 import 'package:wordweaver/services/vocabulary_service.dart';
 import 'package:wordweaver/services/grammar_practice_service.dart';
 import 'package:wordweaver/screens/quiz_page.dart';
-import 'package:wordweaver/screens/language_setup_page.dart';
+import 'package:wordweaver/models/language.dart';
 import 'package:wordweaver/screens/pattern_mnemonic_page.dart';
 import 'package:wordweaver/screens/pattern_writing_page.dart';
 
@@ -82,6 +82,28 @@ class _PatternScreenState extends State<PatternScreen> {
       if (!mounted) return;
       setState(() { _error = '$e'; _loading = false; });
     }
+  }
+
+  void _changePair(Language source, Language target) {
+    final pair = LanguagePair(source: source, target: target);
+    final words = VocabularyService().getCatalogWords(pair.key);
+    setState(() { _pair = pair; _words = words; _checked.clear(); _branch = ''; });
+  }
+
+  Widget _pairControls() {
+    final pair = _pair!;
+    final vocab = VocabularyService();
+    final sources = Language.supported.where((l) => l.code == pair.source.code || vocab.hasAvailableTarget(l.code)).toList();
+    final targets = Language.supported.where((l) => l.code == pair.target.code || vocab.getPairWordCount(pair.source.code,l.code) > 0).where((l) => l.code != pair.source.code).toList();
+    Widget select(String label, Language value, List<Language> choices, ValueChanged<Language> change) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: Theme.of(context).textTheme.labelSmall),
+      DropdownButton<Language>(isExpanded: true, value: choices.firstWhere((l) => l.code == value.code), items: choices.map((l) => DropdownMenuItem(value:l, child:Text('${l.flag} ${l.name}', overflow:TextOverflow.ellipsis))).toList(), onChanged:(l) { if(l != null) change(l); }),
+    ]));
+    return Row(children:[select('Source', pair.source, sources, (l) {
+      final available=Language.supported.where((t)=>vocab.getPairWordCount(l.code,t.code)>0).toList();
+      if(available.isEmpty) return;
+      _changePair(l, available.firstWhere((t)=>t.code==pair.target.code,orElse:()=>available.first));
+    }),const SizedBox(width:16),select('Target',pair.target,targets,(l)=>_changePair(pair.source,l))]);
   }
 
   @override
@@ -493,10 +515,7 @@ class _PatternScreenState extends State<PatternScreen> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                   children: [
-                    Text(
-                      '${_pair!.source.flag} ${_pair!.source.name} → ${_pair!.target.flag} ${_pair!.target.name}',
-                      style: theme.textTheme.titleSmall,
-                    ),
+                    if (widget.reviewWords == null) _pairControls() else Text('${_pair!.source.name} → ${_pair!.target.name}', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 6),
                     Text('${_words.where((w) => (w.kind == 'phrase') == _phrases).length} ${_phrases ? 'phrases' : 'words'}',
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -528,6 +547,10 @@ class _PatternScreenState extends State<PatternScreen> {
                     ]),
                     const SizedBox(height: 12),
                     _difficultyFilterControls(),
+                    Wrap(spacing: 8, children: [
+                      FilterChip(label: const Text('Due first'), selected: _dueFirst, onSelected: (v) => setState(() => _dueFirst = v)),
+                      FilterChip(label: const Text('Anki'), selected: _anki, onSelected: (v) => setState(() => _anki = v)),
+                    ]),
                     if (_branch.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Align(alignment: Alignment.centerLeft,
@@ -552,15 +575,6 @@ class _PatternScreenState extends State<PatternScreen> {
                       child: Text('No vocabulary for this language pair yet.'),
                     ),
                     for (final group in groups) _groupCard(group),
-                    if (_pair != null) TextButton(
-                      onPressed: () async {
-                        await Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => const LanguageSetupPage()));
-                        setState(() { _loading = true; _checked.clear(); _branch = ''; });
-                        await _load();
-                      },
-                      child: const Text('Change language pair'),
-                    ),
                   ],
                 ),
     );

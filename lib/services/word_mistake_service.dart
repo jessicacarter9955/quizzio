@@ -94,6 +94,7 @@ class WordMistakeService extends ChangeNotifier {
   Future<void> _writeQueue = Future<void>.value();
   bool _writingMigrated = false;
 
+  List<WordMistakeRecord> get records => List.unmodifiable(_records.values);
   List<WordMistakeRecord> get mistakes => List.unmodifiable(
       _records.values.where((record) => record.wrong > 0));
   int get mistakenWordCount => _records.values.where((r) => r.wrong > 0).length;
