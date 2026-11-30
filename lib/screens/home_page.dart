@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/memory_page.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/services/language_service.dart';
 import 'package:wordweaver/services/topic_service.dart';
@@ -117,6 +118,13 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
+                Card(elevation: 0, child: ListTile(
+                  leading: const Icon(Icons.psychology_outlined),
+                  title: const Text('Memory Recall'),
+                  subtitle: const Text('2 · 2 weekly review'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemoryPage())),
+                )),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CollectionPage(phrases: true))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('Phrases'))),

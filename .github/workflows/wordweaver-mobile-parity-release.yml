@@ -38,7 +38,7 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release --target-platform android-arm64 --build-number=18
+      - run: flutter build apk --release --target-platform android-arm64 --build-number=19
       - name: Verify APK and publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,7 +50,7 @@ jobs:
           "$SIGNER" verify --print-certs dist/WordWeaver-Mobile-Parity-ARM64.apk
           sha256sum dist/WordWeaver-Mobile-Parity-ARM64.apk > dist/sha256.txt
           TAG="wordweaver-mobile-parity-${GITHUB_SHA:0:8}"
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "WordWeaver mobile parity preview" --notes "ARM64 release APK; published web corpus snapshot and native mobile rating/collection improvements. CI signing, not Play Store signing."
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "WordWeaver Memory Recall 2-2 preview" --notes "ARM64 release APK; published web corpus snapshot and native Memory Recall journal and 2-2 spaced repetition. CI signing, not Play Store signing."
       - uses: actions/upload-artifact@v4
         with:
           name: WordWeaver-Mobile-Parity-Release

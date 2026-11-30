@@ -45,6 +45,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
   late final TopicService _topicService;
   final TextEditingController _answerController = TextEditingController();
   List<bool> _revealed = [];
+  bool _memoryAssisted = false;
   bool hasAnswered = false;
   bool? lastAnswerCorrect;
   bool _ignoreAccents = true;
@@ -95,6 +96,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
   }
 
   void _initRevealedForQuestion() {
+    _memoryAssisted = false;
     if (questions == null || questions!.isEmpty) {
       _revealed = [];
       _answerController.clear();
@@ -245,6 +247,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
       if (i < _revealed.length && !_revealed[i]) {
         setState(() {
           _revealed[i] = true;
+          _memoryAssisted = true;
         });
         return;
       }
@@ -256,6 +259,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
     final word = _target(questions![currentQuestionIndex]);
     setState(() {
       _revealed = List<bool>.filled(word.length, true);
+      _memoryAssisted = true;
     });
   }
 
@@ -324,6 +328,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
     );
     await WordMistakeService().recordAnswer(
       word: q.word, isCorrect: isCorrect, mode: 'writing',
+      assisted: _memoryAssisted || (_revealed.isNotEmpty && _revealed.every((v) => v)),
     );
   }
 

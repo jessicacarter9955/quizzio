@@ -1,3 +1,4 @@
+import 'package:wordweaver/models/memory_record.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,6 +94,9 @@ class WordMistakeService extends ChangeNotifier {
   final Map<String, WordMistakeRecord> _records = {};
   Future<void> _writeQueue = Future<void>.value();
   bool _writingMigrated = false;
+  bool _memoryMigrated = false;
+  final Map<String, MemoryRecord> _memory = {};
+  List<MemoryRecord> get memoryRecords => List.unmodifiable(_memory.values);
 
   List<WordMistakeRecord> get records => List.unmodifiable(_records.values);
   List<WordMistakeRecord> get mistakes => List.unmodifiable(
@@ -107,6 +111,13 @@ class WordMistakeService extends ChangeNotifier {
       if (saved != null) {
         final data = jsonDecode(saved) as Map<String, dynamic>;
         _writingMigrated = data['writingMigrated'] == true;
+        _memoryMigrated = data['memoryMigrated'] == true;
+        for (final raw in data['memory'] as List? ?? []) {
+          try {
+            final item = MemoryRecord.fromJson(Map<String,dynamic>.from(raw as Map));
+            _memory[item.key] = item;
+          } catch (error) { debugPrint('Skipping malformed memory record: $error'); }
+        }
         for (final raw in data['records'] as List<dynamic>? ?? []) {
           try {
             final item = WordMistakeRecord.fromJson(raw as Map<String, dynamic>);
@@ -121,6 +132,11 @@ class WordMistakeService extends ChangeNotifier {
         // Keep the migration marker in the SAME payload as the counters.
         // An interrupted launch cannot double-import old writing attempts.
         _writingMigrated = true;
+        await _save();
+      }
+      if (!_memoryMigrated) {
+        await _migrateMemory(prefs);
+        _memoryMigrated = true;
         await _save();
       }
     } catch (error) {
@@ -164,6 +180,52 @@ class WordMistakeService extends ChangeNotifier {
     }
   }
 
+
+  Future<void> _migrateMemory(SharedPreferences prefs) async {
+    // Existing aggregate counts cannot prove a dated sequence: preserve
+    // the items as Learning, and import only real dated writing events.
+    if (_records.isEmpty && prefs.getString(writingHistoryKey) == null) return;
+    await VocabularyService().ready;
+    final lookup = <String, Map<String,VocabularyWord>>{};
+    VocabularyWord resolve(VocabularyWord fallback) {
+      final entries = lookup.putIfAbsent(fallback.languagePairKey, () => {
+        for (final w in VocabularyService().getCatalogWords(fallback.languagePairKey))
+          PatternEngine.identity(w): w,
+      });
+      return entries[PatternEngine.identity(fallback)] ?? fallback;
+    }
+    for (final old in _records.values) {
+      final word = resolve(old.toVocabularyWord());
+      final row = MemoryRecord(word: word, topics: [...old.topics, word.topic],
+        attempts: const [], legacy: true);
+      _memory.putIfAbsent(row.key, () => row);
+    }
+    List<dynamic> history;
+    try { history = jsonDecode(prefs.getString(writingHistoryKey) ?? '[]') as List<dynamic>; }
+    catch (_) { return; }
+    for (final raw in history) {
+      if (raw is! Map || raw['correct'] is! bool) continue;
+      final at = DateTime.tryParse((raw['at'] ?? '').toString());
+      final pair = (raw['pair'] ?? '').toString();
+      final source = (raw['source'] ?? '').toString();
+      final target = (raw['target'] ?? '').toString();
+      if (at == null || pair.split('_').length != 2 || source.trim().isEmpty || target.trim().isEmpty) continue;
+      final fallback = VocabularyWord(id:(raw['word'] ?? '').toString(),
+        sourceWord:source,targetWord:target,languagePairKey:pair,
+        topic:'uncategorized',createdAt:at);
+      final word = resolve(_records[PatternEngine.identity(fallback)]?.toVocabularyWord() ?? fallback);
+      final mode = raw['mode'] == 'copy' ? 'copy' : 'writing';
+      _recordMemory(word, raw['correct'] as bool, mode, at, assisted: mode == 'copy');
+    }
+  }
+
+  void _recordMemory(VocabularyWord word, bool correct, String mode, DateTime at, {bool assisted = false}) {
+    final key = MemoryRecord.keyFor(word);
+    final old = _memory[key] ?? MemoryRecord(word:word, topics:[word.topic], attempts:const []);
+    _memory[key] = old.append(word, MemoryAttempt(at:at.toUtc(),correct:correct,
+      mode:mode,topic:word.topic,subtopic:word.subtopic,assisted:assisted));
+  }
+
   void _apply(VocabularyWord word, bool correct, String mode, DateTime when) {
     final key = PatternEngine.identity(word);
     final previous = _records[key];
@@ -194,17 +256,22 @@ class WordMistakeService extends ChangeNotifier {
     required VocabularyWord word,
     required bool isCorrect,
     required String mode,
+    bool assisted = false,
   }) async {
+    final at = DateTime.now();
     await ready;
-    _apply(word, isCorrect, mode, DateTime.now());
+    _apply(word, isCorrect, mode, at);
+    _recordMemory(word, isCorrect, mode, at, assisted: assisted);
     notifyListeners();
     await _save();
   }
 
   Future<void> _save() async {
     final snapshot = jsonEncode({
-      'version': 1,
+      'version': 2,
       'writingMigrated': _writingMigrated,
+      'memoryMigrated': _memoryMigrated,
+      'memory': _memory.values.map((r)=>r.toJson()).toList(),
       'records': _records.values.map((record) => record.toJson()).toList(),
     });
     _writeQueue = _writeQueue.then((_) async {

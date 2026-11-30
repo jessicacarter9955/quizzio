@@ -27,6 +27,7 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
   String _answer = '';
   final Stopwatch _stopwatch = Stopwatch()..start();
   bool _finished = false;
+  bool _checking = false;
 
   @override
   void dispose() { _entry.dispose(); super.dispose(); }
@@ -35,7 +36,9 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
     .replaceAll(RegExp(r'\s+'), ' ');
 
   Future<void> _check() async {
-    if (_checked || _index >= widget.words.length) return;
+    if (_checked || _checking || _index >= widget.words.length) return;
+    _checking = true;
+    final copy = _copy;
     final mistakes = WordMistakeService();
     // Import old writing attempts before appending this new one.
     await mistakes.ready;
@@ -51,7 +54,7 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
     history.add({
       'pair': widget.pairKey, 'word': w.id, 'source': w.sourceWord,
       'target': w.targetWord, 'typed': answer, 'correct': correct,
-      'mode': _copy ? 'copy' : 'recall',
+      'mode': copy ? 'copy' : 'recall',
       'at': DateTime.now().toIso8601String(),
     });
     if (history.length > 30000) history = history.sublist(history.length - 30000);
@@ -61,9 +64,10 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
       topicId: w.topic,
       languagePairKey: widget.pairKey,
     );
-    await mistakes.recordAnswer(word: w, isCorrect: correct, mode: 'writing');
+    await mistakes.recordAnswer(word: w, isCorrect: correct, mode: copy ? 'copy' : 'writing', assisted: copy);
     if (!mounted) return;
     setState(() {
+      _checking = false;
       _checked = true;
       _answer = GrammarPracticeService().display(w, source: false);
       if (correct) { _correct++; } else { _wrong++; }
