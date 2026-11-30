@@ -1,17 +1,14 @@
 import 'dart:math';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wordweaver/models/language_pair.dart';
 import 'package:wordweaver/models/vocabulary_word.dart';
 import 'package:wordweaver/models/quiz_question.dart';
 import 'package:wordweaver/services/language_service.dart';
-import 'package:wordweaver/services/pattern_catalog.dart';
 import 'package:wordweaver/services/pattern_engine.dart';
 import 'package:wordweaver/services/saved_words_service.dart';
 import 'package:wordweaver/services/word_difficulty_service.dart';
 import 'package:wordweaver/services/topic_service.dart';
-import 'package:wordweaver/services/quiz_selection.dart';
 import 'package:wordweaver/services/vocabulary_service.dart';
 import 'package:wordweaver/services/grammar_practice_service.dart';
 import 'package:wordweaver/screens/quiz_page.dart';
@@ -35,11 +32,13 @@ class _PatternScreenState extends State<PatternScreen> {
   String _branch = '';
   List<VocabularyWord> _words = [];
   final Map<String, List<VocabularyWord>> _checked = {};
-  final TextEditingController _maxController = TextEditingController(text: kIsWeb ? '' : '50');
+  final TextEditingController _maxController = TextEditingController();
   final Set<WordDifficulty> _difficultyFilters = {};
   final WordDifficultyService _difficultyService = WordDifficultyService();
   final SavedWordsService _savedService = SavedWordsService();
   bool _all = true;
+  bool _phrases = false;
+  String _search = '';
   bool _loading = true;
   String? _error;
   LanguagePair? _pair;
@@ -61,6 +60,7 @@ class _PatternScreenState extends State<PatternScreen> {
         setState(() {
           _pair = widget.reviewPair;
           _words = PatternEngine.distinct(widget.reviewWords!);
+          _phrases = _words.isNotEmpty && _words.every((w) => w.kind == 'phrase');
           _loading = false;
         });
         return;
@@ -71,10 +71,7 @@ class _PatternScreenState extends State<PatternScreen> {
       final pair = LanguageService().currentLanguagePair;
       if (pair == null) throw StateError('Select your language pair first.');
       await Future.wait([TopicService().ready, VocabularyService().ready]);
-      final topics = QuizSelection.activeTopics(pair.key);
-      final words = await PatternCatalog.forPair(
-        pair.key, topicIds: topics.map((t) => t.id).toList(),
-      );
+      final words = VocabularyService().getCatalogWords(pair.key);
       if (!mounted) return;
       setState(() { _pair = pair; _words = words; _loading = false; });
     } catch (e) {
@@ -90,8 +87,10 @@ class _PatternScreenState extends State<PatternScreen> {
   }
 
   List<VocabularyWord> get _pool {
-    if (_branch.isEmpty) return _words;
-    return _words.where((w) {
+    final pool = _words.where((w) => (w.kind == 'phrase') == _phrases &&
+      (_search.isEmpty || w.sourceWord.toLowerCase().contains(_search) || w.targetWord.toLowerCase().contains(_search))).toList();
+    if (_branch.isEmpty) return pool;
+    return pool.where((w) {
       final key = PatternEngine.lettersOnly(w.sourceWord);
       return _mode == PatternMode.prefix
           ? key.startsWith(_branch) : key.endsWith(_branch);
@@ -101,7 +100,7 @@ class _PatternScreenState extends State<PatternScreen> {
   String _groupId(PatternGroup group) => '${_pair?.key}:${_mode.name}:${group.key}';
 
   bool _matchesDifficulty(VocabularyWord word) =>
-      !kIsWeb || _difficultyFilters.isEmpty ||
+      _difficultyFilters.isEmpty ||
       _difficultyFilters.contains(_difficultyService.getDifficulty(word));
 
   List<VocabularyWord> get _selection {
@@ -142,7 +141,7 @@ class _PatternScreenState extends State<PatternScreen> {
         final rating = value == 'clear' ? null : WordDifficulty.values.firstWhere(
           (option) => option.name == value,
         );
-        _difficultyService.setDifficulty(word, rating);
+        _difficultyService.setDifficulty(word, rating).then((_) { if (mounted) setState(() {}); });
       },
       itemBuilder: (_) => [
         for (final option in WordDifficulty.values)
@@ -318,12 +317,12 @@ class _PatternScreenState extends State<PatternScreen> {
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (_, i) {
                   final w = sorted[i];
-                  if (kIsWeb) {
+                  {
                     final saved = _savedService.isSavedWord(w);
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(w.sourceWord),
-                      subtitle: Text('${w.topic} · ${w.targetWord}',
+                      subtitle: Text(w.targetWord,
                           maxLines: 2, overflow: TextOverflow.ellipsis),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
@@ -336,16 +335,7 @@ class _PatternScreenState extends State<PatternScreen> {
                       ]),
                     );
                   }
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(w.sourceWord),
-                    subtitle: Text(w.topic),
-                    trailing: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: Text(w.targetWord, textAlign: TextAlign.right,
-                          style: Theme.of(context).textTheme.bodyMedium),
-                    ),
-                  );
+
                 },
               ),
             )),
@@ -364,8 +354,6 @@ class _PatternScreenState extends State<PatternScreen> {
         group.words.any((w) =>
           PatternEngine.lettersOnly(w.sourceWord).runes.length >
           group.key.runes.length);
-    final preview = group.words.take(4).map((w) =>
-        '${w.sourceWord} → ${w.targetWord}').join(' · ');
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
@@ -393,10 +381,7 @@ class _PatternScreenState extends State<PatternScreen> {
                       Text('(${group.words.length})', style: theme.textTheme.labelMedium
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     ]),
-                    const SizedBox(height: 4),
-                    Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
+
                   ],
                 ),
               ),
@@ -426,7 +411,7 @@ class _PatternScreenState extends State<PatternScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               Expanded(child: Text(
-                '${_checked.length} groups · ${selected.length} unique questions',
+                '${_checked.length} groups · ${selected.length} items',
                 style: theme.textTheme.labelMedium,
               )),
               TextButton(
@@ -460,17 +445,17 @@ class _PatternScreenState extends State<PatternScreen> {
               Expanded(child: FilledButton.icon(
                 onPressed: selected.isEmpty ? null : _startQuiz,
                 icon: const Icon(Icons.quiz_outlined),
-                label: Text('Quiz (${selected.length})'),
+                label: const Text('Quiz'),
               )),
               const SizedBox(width: 8),
               Expanded(child: OutlinedButton(
                 onPressed: selected.isEmpty ? null : _startWriting,
-                child: Text('Write (${selected.length})'),
+                child: const Text('Write'),
               )),
               const SizedBox(width: 8),
               Expanded(child: OutlinedButton(
                 onPressed: selected.isEmpty ? null : _startMnemonic,
-                child: Text('Mnemonic (${selected.length})'),
+                child: const Text('Recall'),
               )),
             ]),
           ]),
@@ -483,7 +468,7 @@ class _PatternScreenState extends State<PatternScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rawPool = _pool;
-    final pool = kIsWeb && _difficultyFilters.isNotEmpty
+    final pool = _difficultyFilters.isNotEmpty
         ? rawPool.where((w) => _difficultyFilters.contains(
             _difficultyService.getDifficulty(w))).toList()
         : rawPool;
@@ -506,10 +491,19 @@ class _PatternScreenState extends State<PatternScreen> {
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: 6),
-                    Text('Words (${_words.length}) · ${QuizSelection.activeTopics(_pair?.key).map((t) => t.name).join(', ')}',
+                    Text('${_words.where((w) => (w.kind == \'phrase\') == _phrases).length} ${_phrases ? \'phrases\' : \'words\'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
+                    if (widget.reviewWords == null) SegmentedButton<bool>(
+                      segments: const [ButtonSegment(value: false, label: Text('Words')), ButtonSegment(value: true, label: Text('Phrases'))],
+                      selected: {_phrases},
+                      onSelectionChanged: (v) => setState(() { _phrases = v.first; _checked.clear(); _branch = ''; }),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search), border: OutlineInputBorder(), isDense: true),
+                      onChanged: (v) => setState(() { _search = v.trim().toLowerCase(); _branch = ''; _checked.clear(); })),
+                    const SizedBox(height: 12),
                     Wrap(spacing: 7, runSpacing: 4, children: [
                       for (final mode in PatternMode.values)
                         ChoiceChip(
@@ -525,12 +519,8 @@ class _PatternScreenState extends State<PatternScreen> {
                           }),
                         ),
                     ]),
-                    if (kIsWeb) ...[
-                      const SizedBox(height: 12),
-                      Text('Difficulty filters', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 6),
-                      _difficultyFilterControls(),
-                    ],
+                    const SizedBox(height: 12),
+                    _difficultyFilterControls(),
                     if (_branch.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Align(alignment: Alignment.centerLeft,

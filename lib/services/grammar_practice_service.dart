@@ -267,6 +267,7 @@ class GrammarPracticeService extends ChangeNotifier {
   }
 
   bool isEligible(VocabularyWord word) {
+    if (word.kind == 'phrase') return true;
     if (!active) return true;
     if (!nounTopics.contains(word.topic)) return false;
     final langs = word.languagePairKey.split('_');
@@ -280,6 +281,7 @@ class GrammarPracticeService extends ChangeNotifier {
   }
 
   String display(VocabularyWord word, {required bool source}) {
+    if (word.kind == 'phrase') return source ? word.sourceWord : word.targetWord;
     if (!isEligible(word)) return source ? word.sourceWord : word.targetWord;
     final code = word.languagePairKey.split('_')[source ? 0 : 1];
     return format(code, source ? word.sourceWord : word.targetWord)!;

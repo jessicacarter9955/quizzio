@@ -53,13 +53,13 @@ void main() {
     expect(stats.stats.avgTimePerQuestionSec, 5.0);
   });
 
-  testWidgets('Lime is the primary color in light and dark themes',
+  testWidgets('Yellow is the primary color in light and dark themes',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const WordweaverApp());
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme!.colorScheme.primary, const Color(0xFFA3E635));
-    expect(app.darkTheme!.colorScheme.primary, const Color(0xFFA3E635));
-    expect(app.theme!.colorScheme.onPrimary, const Color(0xFF1B2909));
+    expect(app.theme!.colorScheme.primary, const Color(0xFFFFD56C));
+    expect(app.darkTheme!.colorScheme.primary, const Color(0xFFFFD56C));
+    expect(app.theme!.colorScheme.onPrimary, const Color(0xFF181818));
   });
 }

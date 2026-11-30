@@ -5,6 +5,7 @@ class SavedWord {
   final String languagePairKey;
   final String topic;
   final DateTime addedAt;
+  final String kind;
 
   SavedWord({
     required this.id,
@@ -13,6 +14,7 @@ class SavedWord {
     required this.languagePairKey,
     required this.topic,
     required this.addedAt,
+    this.kind = 'word',
   });
 
   Map<String, dynamic> toJson() => {
@@ -22,6 +24,7 @@ class SavedWord {
     'languagePairKey': languagePairKey,
     'topic': topic,
     'addedAt': addedAt.toIso8601String(),
+    'kind': kind,
   };
 
   factory SavedWord.fromJson(Map<String, dynamic> json) => SavedWord(
@@ -31,5 +34,6 @@ class SavedWord {
     languagePairKey: json['languagePairKey'] as String,
     topic: json['topic'] as String,
     addedAt: DateTime.parse(json['addedAt'] as String),
+    kind: json['kind'] as String? ?? 'word',
   );
 }

@@ -68,6 +68,7 @@ class SavedWordsService extends ChangeNotifier {
     required String targetWord,
     required String languagePairKey,
     required String topic,
+    String kind = 'word',
   }) async {
     await ready;
     if (_exists(languagePairKey, topic, sourceWord, targetWord)) {
@@ -82,6 +83,7 @@ class SavedWordsService extends ChangeNotifier {
       languagePairKey: languagePairKey,
       topic: topic,
       addedAt: DateTime.now(),
+      kind: kind,
     );
     _savedWords.add(saved);
     await _save();
@@ -118,6 +120,7 @@ class SavedWordsService extends ChangeNotifier {
       targetWord: word.targetWord,
       languagePairKey: word.languagePairKey,
       topic: word.topic,
+      kind: word.kind,
     );
     return true;
   }

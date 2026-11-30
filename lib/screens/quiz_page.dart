@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/language_pair.dart';
 import 'package:wordweaver/models/topic.dart';
@@ -92,7 +92,7 @@ class _QuizPageState extends State<QuizPage> {
             : widget.initialQuestions;
         if (questions != null && questions!.isNotEmpty) {
           final q = questions![0];
-          _currentWordSaved = kIsWeb && _savedWordsService.isSavedWord(q.word);
+          _currentWordSaved = _savedWordsService.isSavedWord(q.word);
           _currentShuffledAnswers = [q.correctAnswer, ...q.wrongAnswers]
             ..shuffle();
         } else {
@@ -114,7 +114,7 @@ class _QuizPageState extends State<QuizPage> {
       questions = generated;
       if (questions != null && questions!.isNotEmpty) {
         final q = questions![0];
-        _currentWordSaved = kIsWeb && _savedWordsService.isSavedWord(q.word);
+        _currentWordSaved = _savedWordsService.isSavedWord(q.word);
         _currentShuffledAnswers = [q.correctAnswer, ...q.wrongAnswers]
           ..shuffle();
       } else {
@@ -228,33 +228,14 @@ class _QuizPageState extends State<QuizPage> {
   Future<void> _saveCurrentWord() async {
     if (questions == null || questions!.isEmpty) return;
     final q = questions![currentQuestionIndex];
-    if (kIsWeb) {
-      final saved = await _savedWordsService.toggleWord(q.word);
-      if (!mounted) return;
-      setState(() => _currentWordSaved = saved);
-      final l10n = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(saved ? l10n.commonAddedToMyList : l10n.myListRemovedFromList),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-    await _savedWordsService.addWord(
-      sourceWord: q.word.sourceWord,
-      targetWord: q.word.targetWord,
-      languagePairKey: widget.languagePair.key,
-      topic: q.topic,
-    );
+    final saved = await _savedWordsService.toggleWord(q.word);
     if (!mounted) return;
+    setState(() => _currentWordSaved = saved);
     final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.commonAddedToMyList),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(saved ? l10n.commonAddedToMyList : l10n.myListRemovedFromList),
+      behavior: SnackBarBehavior.floating,
+    ));
   }
 
   void handleAnswer(String answer) {
@@ -289,7 +270,7 @@ class _QuizPageState extends State<QuizPage> {
         selectedAnswer = null;
         hasAnswered = false;
         final q = questions![currentQuestionIndex];
-        _currentWordSaved = kIsWeb && _savedWordsService.isSavedWord(q.word);
+        _currentWordSaved = _savedWordsService.isSavedWord(q.word);
         _currentShuffledAnswers = [q.correctAnswer, ...q.wrongAnswers]
           ..shuffle();
       });
@@ -473,18 +454,20 @@ class _QuizPageState extends State<QuizPage> {
                       onPressed: hasAnswered ? null : _startSpeechAnswer,
                     ),
                   IconButton(
-                    icon: Icon(kIsWeb && _currentWordSaved
+                    icon: Icon(_currentWordSaved
                         ? Icons.bookmark
                         : Icons.bookmark_add_outlined),
                     color: Theme.of(context).colorScheme.primary,
-                    tooltip: kIsWeb && _currentWordSaved
+                    tooltip: _currentWordSaved
                         ? l10n.myListRemoveFromList
                         : l10n.commonAddToMyList,
                     onPressed: _saveCurrentWord,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              WordRatingChips(word: question.word, onChanged: () { if (mounted) setState(() => _currentWordSaved = _savedWordsService.isSavedWord(question.word)); }),
+              const SizedBox(height: 12),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 8, top: 4),

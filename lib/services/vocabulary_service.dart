@@ -81,6 +81,8 @@ class VocabularyService extends ChangeNotifier {
           languagePairKey: languagePairKey,
           topic: topic,
           createdAt: DateTime.utc(2026, 1, 1),
+          kind: (raw['kind'] ?? 'word').toString(),
+          subtopic: (raw['subtopic'] ?? '').toString(),
         ),
       );
     }
@@ -334,6 +336,20 @@ class VocabularyService extends ChangeNotifier {
     return words.where(GrammarPracticeService().isEligible).length;
   }
 
+  /// Full catalog independent of the current topic selection and grammar mode.
+  List<VocabularyWord> getCatalogWords(String languagePairKey, {String? kind}) {
+    _ensurePair(languagePairKey);
+    final unique = <String, VocabularyWord>{};
+    for (final words in (_vocabulary[languagePairKey] ?? {}).values) {
+      for (final word in words) {
+        if (kind != null && word.kind != kind) continue;
+        final key = '\u0024{word.kind}|\u0024{word.sourceWord.trim().toLowerCase()}|\u0024{word.targetWord.trim().toLowerCase()}';
+        unique.putIfAbsent(key, () => word);
+      }
+    }
+    return unique.values.toList();
+  }
+
   List<VocabularyWord> getWordsForQuiz(
     String languagePairKey,
     List<String> topicIds,
@@ -451,6 +467,7 @@ class VocabularyService extends ChangeNotifier {
   Future<void> importFromJson(Map<String, dynamic> data) async {
     try {
       _pairCountCache.clear();
+      _hydratedDirections.clear();
       _vocabulary = {};
       data.forEach((langPairKey, topics) {
         _vocabulary[langPairKey] = {};

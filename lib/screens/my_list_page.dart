@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:wordweaver/models/saved_word.dart';
@@ -149,7 +148,7 @@ class _MyListPageState extends State<MyListPage> {
   }
 
   bool _matchesDifficulty(SavedWord word) =>
-      !kIsWeb || _difficultyFilters.isEmpty ||
+      _difficultyFilters.isEmpty ||
       _difficultyFilters.contains(_difficultyService.getDifficultyForParts(
         languagePairKey: word.languagePairKey,
         sourceWord: word.sourceWord,
@@ -395,7 +394,6 @@ class _MyListPageState extends State<MyListPage> {
                     ],
                   ),
                 ),
-                if (kIsWeb)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                     child: _difficultyFilterControls(),
@@ -497,12 +495,10 @@ class _MyListPageState extends State<MyListPage> {
                               onPressed: () => _speak(w.targetWord),
                               tooltip: l10n.myListPlayPronunciation,
                             ),
-                            if (kIsWeb) _difficultyMenu(w),
+                            _difficultyMenu(w),
                             IconButton(
-                              icon: Icon(kIsWeb ? Icons.star : Icons.delete_outline),
-                              color: kIsWeb ? Colors.amber : Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.7),
+                              icon: const Icon(Icons.star),
+                              color: Colors.amber,
                               onPressed: () async {
                                 await _savedService.removeWord(w.id);
                                 if (!mounted) return;

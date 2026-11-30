@@ -12,27 +12,29 @@ void main() {
 class WordweaverApp extends StatelessWidget {
   const WordweaverApp({super.key});
 
-  // High-contrast lime accents for buttons, chips, icons and progress bars.
+  // High-contrast yellow accents for buttons, chips, icons and progress bars.
   // Keep page surfaces neutral so quiz text stays easy to read.
-  static ColorScheme _limeScheme(Brightness brightness) {
+  static ColorScheme _yellowScheme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
     return ColorScheme.fromSeed(
-      seedColor: const Color(0xFFA3E635),
+      seedColor: const Color(0xFFFFD56C),
       brightness: brightness,
     ).copyWith(
-      primary: const Color(0xFFA3E635),
-      onPrimary: const Color(0xFF1B2909),
+      primary: const Color(0xFFFFD56C),
+      onPrimary: const Color(0xFF181818),
       primaryContainer: dark
-          ? const Color(0xFF354B12)
-          : const Color(0xFFE8F8C7),
+          ? const Color(0xFF4A3A16)
+          : const Color(0xFFFFF1CC),
       onPrimaryContainer: dark
-          ? const Color(0xFFE8F8C7)
-          : const Color(0xFF263B0C),
-      secondary: const Color(0xFF86C71D),
-      onSecondary: const Color(0xFF152507),
-      tertiary: const Color(0xFF36A853),
-      onTertiary: Colors.white,
-      surfaceTint: const Color(0xFFA3E635),
+          ? const Color(0xFFFFF1CC)
+          : const Color(0xFF181818),
+      secondary: const Color(0xFFFFD56C),
+      onSecondary: const Color(0xFF181818),
+      tertiary: const Color(0xFFE6A92D),
+      onTertiary: const Color(0xFF181818),
+      surfaceTint: const Color(0xFFFFD56C),
+      surface: dark ? const Color(0xFF181818) : const Color(0xFFFFFDF8),
+      onSurface: dark ? const Color(0xFFFFFDF8) : const Color(0xFF181818),
     );
   }
 
@@ -44,8 +46,8 @@ class WordweaverApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([themeService, localeService]),
       builder: (context, _) {
-        final lightScheme = _limeScheme(Brightness.light);
-        final darkScheme = _limeScheme(Brightness.dark);
+        final lightScheme = _yellowScheme(Brightness.light);
+        final darkScheme = _yellowScheme(Brightness.dark);
 
         return MaterialApp(
           title: 'Wordweaver',
@@ -63,8 +65,8 @@ class WordweaverApp extends StatelessWidget {
             Locale('fr'),
             Locale('de'),
           ],
-          theme: ThemeData(useMaterial3: true, colorScheme: lightScheme),
-          darkTheme: ThemeData(useMaterial3: true, colorScheme: darkScheme),
+          theme: ThemeData(useMaterial3: true, fontFamily: 'Poppins', colorScheme: lightScheme),
+          darkTheme: ThemeData(useMaterial3: true, fontFamily: 'Poppins', colorScheme: darkScheme),
           themeMode: themeService.themeMode,
           locale: localeService.locale,
           home: const HomePage(),

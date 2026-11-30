@@ -12,6 +12,10 @@ class Language {
   });
 
   static const List<Language> supported = [
+    Language(code: 'ru-latn', name: 'Russian Latin', nativeName: 'Russian Latin', flag: '🇷🇺'),
+    Language(code: 'zh-latn', name: 'Pinyin', nativeName: 'Pinyin', flag: '🇨🇳'),
+    Language(code: 'ja-latn', name: 'Romaji', nativeName: 'Romaji', flag: '🇯🇵'),
+    Language(code: 'ko-latn', name: 'Korean Latin', nativeName: 'Korean Latin', flag: '🇰🇷'),
     Language(code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧'),
     Language(code: 'it', name: 'Italian', nativeName: 'Italiano', flag: '🇮🇹'),
     Language(code: 'es', name: 'Spanish', nativeName: 'Español', flag: '🇪🇸'),

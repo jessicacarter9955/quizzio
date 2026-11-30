@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/models/vocabulary_word.dart';
@@ -144,7 +145,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${widget.words.length} selected · $done mastered · $waiting scheduled',
+            Text('$done mastered · $waiting due later',
               style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(height: 16),
@@ -162,7 +163,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
                 textAlign: TextAlign.center),
               const Spacer(),
             ] else ...[
-              Text('Card ${_index + 1} of ${pending.length} · Stage ${stage + 1}/3 · $hits recalled',
+              Text('${_index + 1}/${pending.length} · ${stage + 1}/3 · $hits recalled',
                 textAlign: TextAlign.center, style: theme.textTheme.labelLarge),
               const SizedBox(height: 18),
               Expanded(child: Card(
@@ -180,7 +181,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
                         if (_showAnswer)
                           Text(GrammarPracticeService().display(current, source: false), textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall?.copyWith(
-                                color: theme.colorScheme.primary))
+                                color: theme.colorScheme.onSurface))
                         else
                           Text('Tap to reveal translation',
                             style: theme.textTheme.bodySmall),
@@ -188,6 +189,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
                   ),
                 ),
               )),
+              if (_showAnswer) WordRatingChips(word: current),
               const SizedBox(height: 16),
               if (!_showAnswer)
                 FilledButton(onPressed: () => setState(() => _showAnswer = true),

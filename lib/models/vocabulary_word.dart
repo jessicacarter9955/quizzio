@@ -5,6 +5,8 @@ class VocabularyWord {
   final String languagePairKey;
   final String topic;
   final DateTime createdAt;
+  final String kind;
+  final String subtopic;
 
   VocabularyWord({
     required this.id,
@@ -13,6 +15,8 @@ class VocabularyWord {
     required this.languagePairKey,
     required this.topic,
     required this.createdAt,
+    this.kind = 'word',
+    this.subtopic = '',
   });
 
   factory VocabularyWord.fromJson(Map<String, dynamic> json) {
@@ -23,6 +27,8 @@ class VocabularyWord {
       languagePairKey: json['languagePairKey'] as String,
       topic: json['topic'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      kind: json['kind'] as String? ?? 'word',
+      subtopic: json['subtopic'] as String? ?? '',
     );
   }
 
@@ -34,6 +40,8 @@ class VocabularyWord {
       'languagePairKey': languagePairKey,
       'topic': topic,
       'createdAt': createdAt.toIso8601String(),
+      'kind': kind,
+      'subtopic': subtopic,
     };
   }
 

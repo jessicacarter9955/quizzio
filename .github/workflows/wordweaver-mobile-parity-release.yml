@@ -1,0 +1,56 @@
+name: WordWeaver Mobile Parity Release
+on:
+  push:
+    branches: [feat/wordweaver-mobile-web-parity]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build original and published web vocabulary
+        run: |
+          python3 tools/build_quizlab_corpus.py
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          node tools/import_web_corpus.cjs
+      - name: Bundle Poppins fonts for offline use
+        run: |
+          mkdir -p assets/fonts
+          for weight in Regular Medium SemiBold Bold; do
+            curl --fail --retry 3 -L "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$weight.ttf" -o "assets/fonts/Poppins-$weight.ttf"
+          done
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/OFL.txt -o assets/fonts/OFL.txt
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release --target-platform android-arm64 --build-number=18
+      - name: Verify APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/WordWeaver-Mobile-Parity-ARM64.apk
+          unzip -tq dist/WordWeaver-Mobile-Parity-ARM64.apk
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          "$SIGNER" verify --print-certs dist/WordWeaver-Mobile-Parity-ARM64.apk
+          sha256sum dist/WordWeaver-Mobile-Parity-ARM64.apk > dist/sha256.txt
+          TAG="wordweaver-mobile-parity-${GITHUB_SHA:0:8}"
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "WordWeaver mobile parity preview" --notes "ARM64 release APK; published web corpus snapshot and native mobile rating/collection improvements. CI signing, not Play Store signing."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Mobile-Parity-Release
+          path: dist/*
+          retention-days: 30

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/models/vocabulary_word.dart';
+import 'package:wordweaver/services/saved_words_service.dart';
 
 enum WordDifficulty { easy, medium, hard }
 
@@ -49,8 +50,17 @@ class WordDifficultyService extends ChangeNotifier {
     targetWord: targetWord,
   )];
 
-  Future<void> setDifficulty(VocabularyWord word, WordDifficulty? difficulty) =>
-      _set(identity(word), difficulty);
+  Future<void> setDifficulty(VocabularyWord word, WordDifficulty? difficulty) async {
+    await _set(identity(word), difficulty);
+    if (difficulty != null) {
+      final saved = SavedWordsService();
+      await saved.ready;
+      if (!saved.isSavedWord(word)) {
+        await saved.addWord(sourceWord: word.sourceWord, targetWord: word.targetWord,
+          languagePairKey: word.languagePairKey, topic: word.topic, kind: word.kind);
+      }
+    }
+  }
 
   Future<void> setDifficultyForParts({
     required String languagePairKey,

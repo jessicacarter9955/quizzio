@@ -13,7 +13,8 @@ import 'package:wordweaver/screens/complete_word_page.dart';
 import 'package:wordweaver/screens/ruzzle_page.dart';
 import 'package:wordweaver/screens/blue_quiz_mock_page.dart';
 import 'package:wordweaver/screens/grammar_sentences_page.dart';
-import 'package:wordweaver/screens/my_list_page.dart';
+import 'package:wordweaver/screens/collection_page.dart';
+import 'package:wordweaver/screens/stats_page.dart';
 import 'package:wordweaver/screens/chat_mock_page.dart';
 import 'package:wordweaver/screens/settings_page.dart';
 import 'package:wordweaver/screens/pattern_screen.dart';
@@ -62,7 +63,7 @@ class _HomePageState extends State<HomePage> {
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const MyListPage(),
+                              builder: (_) => const CollectionPage(),
                             ),
                           ),
                           icon: Icon(
@@ -108,7 +109,7 @@ class _HomePageState extends State<HomePage> {
                   child: ListTile(
                     leading: const Icon(Icons.auto_awesome_outlined),
                     title: const Text('Patterns & Mnemonic'),
-                    subtitle: const Text('Grouped words · combined quiz · 3·2·1 recall'),
+                    subtitle: const Text('Group, quiz and recall'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -116,7 +117,13 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CollectionPage(phrases: true))), icon: const Icon(Icons.chat_bubble_outline), label: const Text('Phrases'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StatsPage())), icon: const Icon(Icons.bar_chart), label: const Text('Stats'))),
+                ]),
+                const SizedBox(height: 24),
                 StartModesButton(
                   topicService: topicService,
                   languageService: languageService,
