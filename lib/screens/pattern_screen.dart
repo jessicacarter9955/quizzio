@@ -491,7 +491,7 @@ class _PatternScreenState extends State<PatternScreen> {
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: 6),
-                    Text('${_words.where((w) => (w.kind == \'phrase\') == _phrases).length} ${_phrases ? \'phrases\' : \'words\'}',
+                    Text('${_words.where((w) => (w.kind == 'phrase') == _phrases).length} ${_phrases ? 'phrases' : 'words'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 16),
