@@ -134,7 +134,11 @@ class MemoryRecord {
         (categories == null || topics.any(categories.contains)))) return null;
     final scopedTopics = <String>{...events.map((a)=>a.topic),
       if (legacy && skill == null) ...topics.where((t)=>categories == null || categories.contains(t))};
-    return MemoryRecord(word:word,topics:scopedTopics,attempts:events,legacy:legacy && skill == null);
+    final recent = events.isEmpty ? null : events.reduce((a,b)=>a.at.isAfter(b.at)?a:b);
+    final selectedWord = VocabularyWord(id:word.id,sourceWord:word.sourceWord,targetWord:word.targetWord,
+      languagePairKey:word.languagePairKey,topic:recent?.topic ?? scopedTopics.firstOrNull ?? word.topic,
+      createdAt:word.createdAt,kind:word.kind,subtopic:recent?.subtopic ?? word.subtopic);
+    return MemoryRecord(word:selectedWord,topics:scopedTopics,attempts:events,legacy:legacy && skill == null);
   }
   int get correct => attempts.where((a) => !a.assisted && a.correct).length;
   int get wrong => attempts.where((a) => !a.assisted && !a.correct).length;

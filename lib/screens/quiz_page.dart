@@ -187,8 +187,12 @@ class _QuizPageState extends State<QuizPage> {
   }
 
   Future<void> _startSpeechAnswer() async {
-    if (hasAnswered || _isSpeechListening) return;
-    final localeId = widget.languagePair.targetLanguage.code;
+    if (hasAnswered) return;
+    if (_isSpeechListening) { await _speechService.stop(); if (mounted) setState(() => _isSpeechListening = false); return; }
+    if (!await _speechService.ensureInitialized()) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Speech recognition unavailable.'))); return; }
+    if (!mounted || hasAnswered) return;
+    final questionIndex = currentQuestionIndex;
+    final localeId = widget.languagePair.targetLanguage.code.split('-').first;
     setState(() {
       _isSpeechListening = true;
     });
@@ -196,7 +200,7 @@ class _QuizPageState extends State<QuizPage> {
     await _speechService.listen(
       localeId: localeId,
       onResult: (text, isFinal) {
-        if (!mounted || !isFinal) return;
+        if (!mounted || !isFinal || currentQuestionIndex != questionIndex || hasAnswered) return;
         final cleaned = text.trim();
         setState(() {
           _isSpeechListening = false;

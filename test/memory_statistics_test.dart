@@ -23,6 +23,7 @@ void main(){
     expect(stats.attempts,3);expect(stats.assisted,1);expect(stats.correct,1);
     expect(stats.filter(pair:'en_es').attempts,2);
     expect(stats.byTopic['travel']!.wrong,1);
+    expect(stats.byTopic['travel']!.records.single.word.topic,'travel');
     expect(stats.bySkill[MemorySkill.writing]!.attempts,2);
     expect(stats.daily(3,start.add(const Duration(days:2))).values.last,[0,2]);
   });
