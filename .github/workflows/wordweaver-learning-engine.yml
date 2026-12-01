@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: wordweaver-learning-engine-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -51,7 +54,13 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release --target-platform android-arm64 --build-number=25
+      - name: Build Android APK (retry transient Maven resolution)
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 --build-number=25; then exit 0; fi
+            sleep 15
+          done
+          exit 1
       - name: Verify APK
         run: |
           mkdir -p dist

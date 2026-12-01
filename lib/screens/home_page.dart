@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/cloud_sync_page.dart';
 import 'package:wordweaver/screens/daily_review_page.dart';
 import 'package:wordweaver/screens/social_studio_page.dart';
 import 'package:wordweaver/screens/audio_playlist_page.dart';
@@ -134,6 +135,7 @@ class _HomePageState extends State<HomePage> {
                 Card(elevation:0,child:ListTile(leading:const Icon(Icons.queue_music),title:const Text('Playlists'),subtitle:const Text('Listen to words, phrases and completed quizzes'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPlaylistPage())))),
                 Card(elevation:0,child:ListTile(leading:const Icon(Icons.campaign_outlined),title:const Text('Content Studio'),subtitle:const Text('Create and schedule social content'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SocialStudioPage())))),
                 Card(elevation:0,child:ListTile(leading:const Icon(Icons.today_outlined),title:const Text('Daily Smart Review'),subtitle:const Text('Forgotten, due and new words'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DailyReviewPage())))),
+                Card(elevation:0,child:ListTile(leading:const Icon(Icons.cloud_sync_outlined),title:const Text('Cloud progress'),subtitle:const Text('Sync learning history across devices'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CloudSyncPage())))),
                 const MemoryDashboardPreview(),
                 const SizedBox(height: 8),
                 Row(children: [

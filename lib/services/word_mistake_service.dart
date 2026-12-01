@@ -1,3 +1,4 @@
+import 'package:wordweaver/models/learning_event.dart';
 import 'package:wordweaver/models/memory_record.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -266,6 +267,27 @@ class WordMistakeService extends ChangeNotifier {
     await _save();
   }
 
+  /// Merge real append-only events. Never add duplicate quiz attempts.
+  Future<int> mergeLearningEvents(Iterable<LearningEvent> remote)async{
+    await ready;
+    final seen=<String>{for(final r in _memory.values)for(final a in r.attempts)LearningEvent(r.word,a).id};
+    var added=0;
+    for(final event in remote){
+      if(!seen.add(event.id))continue;
+      final a=event.attempt,w=event.word,key=MemoryRecord.keyFor(w);
+      final existing=_memory[key];
+      // Retain a known local corpus row ID for native script lookup.
+      final current=existing?.word??w;
+      final scoped=VocabularyWord(id:current.id,sourceWord:current.sourceWord,targetWord:current.targetWord,
+        languagePairKey:current.languagePairKey,topic:a.topic,subtopic:a.subtopic,createdAt:current.createdAt,kind:current.kind);
+      _memory[key]=MemoryRecord(word:scoped,topics:[...?existing?.topics,a.topic],
+        attempts:[...?existing?.attempts,a],legacy:existing?.legacy??false);
+      _apply(scoped,a.correct,a.mode,a.at);
+      added++;
+    }
+    if(added>0){notifyListeners();await _save();}
+    return added;
+  }
   Future<void> _save() async {
     final snapshot = jsonEncode({
       'version': 2,

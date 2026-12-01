@@ -126,13 +126,13 @@ class PlaylistSpeechService : Service() {
             "resume" -> resumePlayback()
             "next" -> jump(index + 1)
             "previous" -> jump(index - 1)
-            "jump" -> jump(intent.getIntExtra("index", 0))
+            "jump" -> jump(intent?.getIntExtra("index", 0) ?: 0)
             "stop" -> finishPlayback()
         }
         return START_NOT_STICKY
     }
     private fun token() = "$generation:$index:$part"
-    private fun cancelSpeech() { generation++;handler.removeCallbacksAndMessages(null);tts?.stop() }
+    private fun cancelSpeech() { generation++;tts?.stop() }
     private fun acquireFocus(): Boolean {
         val result = if (Build.VERSION.SDK_INT >= 26) {
             val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -183,14 +183,14 @@ class PlaylistSpeechService : Service() {
     }
     private fun completed(id: String?) {
         if(!playing||id!=token())return
-        handler.removeCallbacksAndMessages(null)
-        val old=generation
+        generation++
+        val nextGeneration=generation
         if(part+1<tracks[index].parts.size) {
             part++
-            handler.postDelayed({if(playing&&old==generation)speak()},gap)
+            handler.postDelayed({if(playing&&nextGeneration==generation)speak()},gap)
         } else {
             handler.postDelayed({
-                if(playing&&old==generation){
+                if(playing&&nextGeneration==generation){
                     part=0
                     if(repeat=="one"){}
                     else if(index+1<tracks.size)index++
