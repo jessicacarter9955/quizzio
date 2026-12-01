@@ -1,0 +1,104 @@
+name: WordWeaver priority corpus integration
+on:
+  push:
+    branches: [feat/wordweaver-priority-final]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wordweaver-priority-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+          cache: true
+      - name: Build original and published web vocabulary
+        run: |
+          python3 tools/build_quizlab_corpus.py
+          python3 -m unittest discover -s tools -p 'test_*.py'
+          node tools/import_web_corpus.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Recovery-Corpus
+          run-id: 46644455135
+          github-token: ${{ github.token }}
+          path: recovery/modern
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Partitioned-PanLex
+          run-id: 46645118827
+          github-token: ${{ github.token }}
+          path: recovery/panlex
+      - name: Lock original taxonomy and merge priority corpus
+        run: |
+          python3 -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 fugashi==1.5.1 unidic-lite==1.0.8
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          PYTHONPATH=tools python3 -m unittest discover -s tools -p 'test_finalize_priority_corpus.py'
+          python3 tools/finalize_priority_corpus.py
+      - name: Preserve audited corpus independently of APK build
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Priority-Corpus
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Bundle Poppins fonts for offline use
+        run: |
+          mkdir -p assets/fonts
+          for weight in Regular Medium SemiBold Bold; do
+            curl --fail --retry 3 -L "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$weight.ttf" -o "assets/fonts/Poppins-$weight.ttf"
+          done
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/OFL.txt -o assets/fonts/OFL.txt
+      - name: Corpus diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Corpus-Diagnostics
+          path: dist/*.json
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - run: flutter test
+      - name: Build Android APK (retry transient Maven resolution)
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 --build-number=26; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - name: Verify APK
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/WordWeaver-Mobile-Parity-ARM64.apk
+          unzip -tq dist/WordWeaver-Mobile-Parity-ARM64.apk
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          "$SIGNER" verify --print-certs dist/WordWeaver-Mobile-Parity-ARM64.apk
+          sha256sum dist/WordWeaver-Mobile-Parity-ARM64.apk > dist/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Mobile-Parity-Release
+          path: dist/*
+          retention-days: 30
+      - name: Check priority quantitative gate
+        run: |
+          python3 - <<'PY'
+          import json
+          r=json.load(open('dist/priority-final-coverage.json'))
+          if not r['quantitative_gate']:raise SystemExit('Incomplete priority corpus. Preview artifact only; no certified release.')
+          PY
