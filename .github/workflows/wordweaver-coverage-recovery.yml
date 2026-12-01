@@ -1,0 +1,52 @@
+name: WordWeaver coverage recovery
+on:
+  push:
+    branches: [feat/wordweaver-coverage-completion]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wordweaver-coverage-recovery
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rebuild aligned baseline and grammar decks
+        run: |
+          python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 duckdb==1.4.4
+          python -m nltk.downloader wordnet
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          python tools/build_quizlab_corpus.py
+          node tools/import_web_corpus.cjs
+          python tools/expand_priority_corpus.py
+          python tools/expand_global_corpus.py
+      - name: Recover uncovered word and phrase pairings
+        run: python tools/coverage_recovery.py
+      - name: Preserve generated corpus and all coverage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Recovery-Corpus
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Strict coverage certification gate
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('dist/recovery-coverage.json'))
+          if not r['full_gate']:
+              raise SystemExit('Coverage incomplete: see recovery-coverage.json and grammar-coverage.json')
+          print('All directions satisfy general and ranked grammar targets.')
+          PY
