@@ -2,6 +2,7 @@ name: WordWeaver final Korean and Arabic adverbs
 on:
   push:
     branches: [feat/wordweaver-final-adverbs]
+    paths: ['tools/final_adverbs.py', 'tools/test_final_adverbs.py', '.github/workflows/wordweaver-final-adverbs.yml']
   workflow_dispatch:
 permissions:
   contents: read

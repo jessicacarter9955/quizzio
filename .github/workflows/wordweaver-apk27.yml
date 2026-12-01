@@ -1,0 +1,98 @@
+name: WordWeaver APK 27 quantitative-complete preview
+on:
+  push:
+    branches: [feat/wordweaver-final-adverbs]
+    paths: ['.github/workflows/wordweaver-apk27.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wordweaver-apk27-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.38.5'
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Final-Adverbs
+          run-id: 46655595408
+          github-token: ${{ github.token }}
+          path: .
+      - name: Verify final corpus and immutable original topics before APK
+        run: |
+          python3 - <<'PY'
+          import json,hashlib
+          r=json.load(open('dist/priority-final-coverage.json'))
+          data=json.load(open('assets/data/quizlab_terms.json'))['terms']
+          assert r['quantitative_gate'] and r['original_integrity']
+          assert r['pairs']==240 and r['six_targets_complete']==240
+          assert all(n==240 for n in r['metrics'].values())
+          assert len(data)==r['rows']==188188
+          original=data[:r['original_rows']]
+          digest=hashlib.sha256('\n'.join(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')) for x in original).encode()).hexdigest()
+          assert digest==r['original_sha256']
+          assert all(x['category'].startswith('Grammar | ') or x['category'] in ('Extended Vocabulary','Extended Sentences') for x in data[len(original):])
+          print('VERIFIED: 240/240, 188188 rows, 1999 original rows unchanged')
+          PY
+      - name: Bundle Poppins fonts for offline use
+        run: |
+          mkdir -p assets/fonts
+          for weight in Regular Medium SemiBold Bold; do
+            curl --fail --retry 3 -L "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$weight.ttf" -o "assets/fonts/Poppins-$weight.ttf"
+          done
+          curl --fail --retry 3 -L https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/OFL.txt -o assets/fonts/OFL.txt
+      - name: Corpus diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Corpus-Diagnostics
+          path: dist/*.json
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      - run: flutter test
+      - name: Build Android APK (retry transient Maven resolution)
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 --build-number=27; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - name: Verify APK
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/WordWeaver-Mobile-Parity-ARM64.apk
+          unzip -tq dist/WordWeaver-Mobile-Parity-ARM64.apk
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          "$SIGNER" verify --print-certs dist/WordWeaver-Mobile-Parity-ARM64.apk
+          sha256sum dist/WordWeaver-Mobile-Parity-ARM64.apk > dist/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-APK27-Preview
+          path: dist/*
+          retention-days: 30
+      - name: Check priority quantitative gate
+        run: |
+          python3 - <<'PY'
+          import json
+          r=json.load(open('dist/priority-final-coverage.json'))
+          if not r['quantitative_gate']:raise SystemExit('Incomplete priority corpus. Preview artifact only; no certified release.')
+          PY
