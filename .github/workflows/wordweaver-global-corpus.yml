@@ -1,0 +1,38 @@
+name: WordWeaver Global Corpus Audit
+on:
+  push:
+    branches: [feat/wordweaver-global-corpus]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build priority corpus
+        run: |
+          python -m pip install pypinyin pykakasi wordfreq
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          python tools/build_quizlab_corpus.py
+          node tools/import_web_corpus.cjs
+          python tools/expand_priority_corpus.py
+      - name: Expand all supported pairings and compute real coverage
+        run: python tools/expand_global_corpus.py
+      - name: Upload corpus and coverage audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Global-Corpus-Audit
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
