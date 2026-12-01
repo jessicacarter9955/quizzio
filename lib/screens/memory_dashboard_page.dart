@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:wordweaver/models/memory_record.dart';
@@ -100,8 +101,16 @@ class _MemoryDashboardPageState extends State<MemoryDashboardPage>{
         ]),
         _ActivityChart(stats:stats,days:_days),
         const SizedBox(height:8),const Text('Green: correct · Red: incorrect',style:TextStyle(fontSize:11)),
-        section('By skill'),
-        for(final e in base.bySkill.entries) _Breakdown(label:e.key.label,stats:e.value),
+        section('Skill profile'),
+        _SkillProfile(stats:base),
+        section('By skill · independent mastery'),
+        for(final e in base.bySkill.entries) ...[
+          _Breakdown(label:e.key.label,stats:e.value),
+          Padding(padding:const EdgeInsets.only(bottom:12),child:Text(
+            'Correct: '+e.value.correct.toString()+' · Incorrect: '+e.value.wrong.toString()+
+            ' · Assisted: '+e.value.assisted.toString()+' · Mastery: '+_percent(e.value.records.isEmpty?null:e.value.memorized/e.value.records.length),
+            style:Theme.of(context).textTheme.labelSmall)),
+        ],
         section('By language pair'),
         if(stats.byPair.isEmpty)const Text('No matching practice yet.'),
         for(final e in stats.byPair.entries)_Breakdown(label:_pairName(e.key),stats:e.value),
@@ -177,4 +186,51 @@ class _ActivityChart extends StatelessWidget{
       ]),
     ]);
   }
+}
+
+class _SkillProfile extends StatelessWidget{
+  const _SkillProfile({required this.stats});
+  final MemoryStatistics stats;
+  @override Widget build(BuildContext context){
+    final by=stats.bySkill;
+    final measured=by.entries.where((e)=>e.value.attempts>=5).toList()
+      ..sort((a,b)=>a.value.accuracy!.compareTo(b.value.accuracy!));
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      for(final s in MemorySkill.values) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[
+        SizedBox(width:90,child:Text(s.label,style:Theme.of(context).textTheme.labelMedium)),
+        Expanded(child:LinearProgressIndicator(value:by[s]!.accuracy??0,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest)),
+        const SizedBox(width:12),SizedBox(width:48,child:Text(_percent(by[s]!.accuracy),textAlign:TextAlign.end)),
+      ])),
+      const SizedBox(height:8),
+      Text(measured.isEmpty?'Not enough scored answers to identify a weak skill (minimum 5).':
+        'Suggested focus: '+measured.first.key.label+' · '+_percent(measured.first.value.accuracy)+' accuracy.'),
+      const Text('Accuracy is not a CEFR level. Unpracticed skills have no score.',style:TextStyle(fontSize:11)),
+      if(measured.isNotEmpty)SizedBox(height:180,child:CustomPaint(painter:_SkillRadar(
+        values:MemorySkill.values.map((s)=>by[s]!.accuracy).toList(),color:Theme.of(context).colorScheme.onSurface))),
+    ]);
+  }
+}
+class _SkillRadar extends CustomPainter{
+  _SkillRadar({required this.values,required this.color});
+  final List<double?> values;
+  final Color color;
+  @override void paint(Canvas canvas,Size size){
+    final center=Offset(size.width/2,size.height/2),radius=math.min(size.width,size.height)*.37;
+    Offset point(int i,double scale)=>center+Offset(math.sin(i*math.pi/3),-math.cos(i*math.pi/3))*radius*scale;
+    final grid=Paint()..color=color.withValues(alpha:.25)..style=PaintingStyle.stroke;
+    for(final scale in [.25,.5,.75,1.0]){
+      final path=Path()..moveTo(point(0,scale).dx,point(0,scale).dy);
+      for(var i=1;i<6;i++){final p=point(i,scale);path.lineTo(p.dx,p.dy);}path.close();canvas.drawPath(path,grid);
+    }
+    for(var i=0;i<6;i++){
+      canvas.drawLine(center,point(i,1),grid);
+      final v=values[i];
+      if(v!=null){canvas.drawLine(center,point(i,v),Paint()..color=const Color(0xFFD3A41F)..strokeWidth=3);
+        canvas.drawCircle(point(i,v),4,Paint()..color=const Color(0xFFD3A41F));}
+      final label=TextPainter(text:TextSpan(text:MemorySkill.values[i].label,style:TextStyle(color:color,fontSize:10)),textDirection:TextDirection.ltr)..layout();
+      final p=point(i,1.23);
+      label.paint(canvas,Offset(p.dx-label.width/2,p.dy-label.height/2));
+    }
+  }
+  @override bool shouldRepaint(covariant _SkillRadar oldDelegate)=>true;
 }
