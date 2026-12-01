@@ -42,7 +42,7 @@ class VocabularyService extends ChangeNotifier {
       _originalQuizLabTerms = data['terms'] as List<dynamic>? ?? [];
       for(final raw in _originalQuizLabTerms){
         if(raw is Map<String,dynamic> && raw['translations'] is Map<String,dynamic>){
-          ScriptDisplay.register(raw['translations'] as Map<String,dynamic>);
+          ScriptDisplay.register(raw['translations'] as Map<String,dynamic>,rowId:raw['id']?.toString());
         }
       }
       // The build step already aligns the conversation JSONs with the original
@@ -344,11 +344,16 @@ class VocabularyService extends ChangeNotifier {
   }
 
   /// Full catalog independent of the current topic selection and grammar mode.
-  List<VocabularyWord> getCatalogWords(String languagePairKey, {String? kind}) {
+  Set<String> getCatalogTopics(String languagePairKey,{String? kind}){
+    _ensurePair(languagePairKey);
+    return (_vocabulary[languagePairKey]??{}).entries.where((e)=>e.value.any((w)=>kind==null||w.kind==kind)).map((e)=>e.key).toSet();
+  }
+  List<VocabularyWord> getCatalogWords(String languagePairKey, {String? kind,Set<String>? topics}) {
     _ensurePair(languagePairKey);
     final unique = <String, VocabularyWord>{};
-    for (final words in (_vocabulary[languagePairKey] ?? {}).values) {
-      for (final word in words) {
+    for (final entry in (_vocabulary[languagePairKey] ?? {}).entries) {
+      if(topics!=null&&!topics.contains(entry.key))continue;
+      for (final word in entry.value) {
         if (kind != null && word.kind != kind) continue;
         final key = '${word.kind}|${word.sourceWord.trim().toLowerCase()}|${word.targetWord.trim().toLowerCase()}';
         unique.putIfAbsent(key, () => word);

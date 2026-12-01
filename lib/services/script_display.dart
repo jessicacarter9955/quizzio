@@ -3,12 +3,14 @@ class ScriptDisplay {
   static const nativeCodes = {'ru-latn':'ru','zh-latn':'zh','ja-latn':'ja','ko-latn':'ko','ar-latn':'ar'};
   static final _original = <String, Map<String,String>>{};
   static final _ambiguous = <String>{};
+  static final _nativeByRow = <String,Map<String,String>>{};
   static String _key(String v)=>v.trim().toLowerCase().replaceAll(RegExp(r'\s+'),' ');
-  static void register(Map<String,dynamic> translations) {
+  static void register(Map<String,dynamic> translations,{String? rowId}) {
     for(final e in nativeCodes.entries){
       final latin=translations[e.key]?.toString().trim()??'';
       final native=translations[e.value]?.toString().trim()??'';
       if(latin.isEmpty||native.isEmpty||latin==native)continue;
+      if(rowId!=null)_nativeByRow.putIfAbsent(rowId,()=>{})[e.key]=native;
       final k=_key(latin);
       final map=_original.putIfAbsent(e.key,()=>{});
       final prev=map[k];
@@ -16,7 +18,9 @@ class ScriptDisplay {
       map[k]=native;
     }
   }
-  static String? original(String code,String text){
+  static String? original(String code,String text,{String? rowId}){
+    final specific=_nativeByRow[rowId]?[code];
+    if(specific!=null)return specific;
     final k=_key(text);
     if(_ambiguous.contains(code+'|'+k))return null;
     return _original[code]?[k];

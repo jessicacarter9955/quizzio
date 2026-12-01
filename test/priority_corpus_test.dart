@@ -25,5 +25,9 @@ void main(){
     expect(ScriptDisplay.label('ru-latn','Primer-test'),'Primer-test (пример-тест)');
     expect(ScriptDisplay.audio('ru-latn','primer-test'),'пример-тест');
     expect(ScriptDisplay.label('en','example'),'example');
+    ScriptDisplay.register({'zh-latn':'shi-test','zh':'试'},rowId:'r1');
+    ScriptDisplay.register({'zh-latn':'shi-test','zh':'事'},rowId:'r2');
+    expect(ScriptDisplay.original('zh-latn','shi-test'),isNull);
+    expect(ScriptDisplay.original('zh-latn','shi-test',rowId:'r1'),'试');
   });
 }

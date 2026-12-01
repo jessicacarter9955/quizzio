@@ -46,12 +46,11 @@ class _AudioPlaylistPageState extends State<AudioPlaylistPage>{
       if(mounted)setState(()=>{_pair=LanguageService().currentLanguagePairKey,_ready=true});
     });
   }
+  bool get _fromMemory=>_practiced||_states.isNotEmpty;
+  Iterable<MemoryRecord> _memoryRows()=>_memory.memoryRecords.where((r)=>r.word.languagePairKey==_pair&&(_states.isEmpty||_states.contains(r.assessment.status))&&(_kind.isEmpty||r.word.kind==_kind));
   List<VocabularyWord> _pool(){
-    if(_practiced||_states.isNotEmpty){
-      return _memory.memoryRecords.where((r)=>r.word.languagePairKey==_pair&&(_states.isEmpty||_states.contains(r.assessment.status)))
-        .map((r)=>r.word).toList();
-    }
-    return _vocab.getCatalogWords(_pair);
+    if(_fromMemory)return _memoryRows().where((r)=>_topics==null||r.topics.any(_topics!.contains)).map((r)=>r.word).toList();
+    return _vocab.getCatalogWords(_pair,kind:_kind.isEmpty?null:_kind,topics:_topics);
   }
   Future<void> _pickTopics(List<String> available)async{
     final selected=Set<String>.from(_topics??available);
@@ -105,9 +104,8 @@ class _AudioPlaylistPageState extends State<AudioPlaylistPage>{
     ]);
   }
   Widget _builder(){
-    final pool=_pool().where((w)=>_kind.isEmpty||w.kind==_kind).toList();
-    final categories=pool.map((w)=>w.topic).toSet().toList()..sort((a,b)=>playlistTopic(a).compareTo(playlistTopic(b)));
-    final words=AudioPlaylist.distinct(pool.where((w)=>_topics==null||_topics!.contains(w.topic)));
+    final categories=(_fromMemory?_memoryRows().expand((r)=>r.topics).toSet():_vocab.getCatalogTopics(_pair,kind:_kind.isEmpty?null:_kind)).toList()..sort((a,b)=>playlistTopic(a).compareTo(playlistTopic(b)));
+    final words=AudioPlaylist.distinct(_pool());
     final pair=_pair.split('_');
     return ListView(padding:const EdgeInsets.all(20),children:[
       Text('Build a playlist',style:Theme.of(context).textTheme.titleLarge),
@@ -181,7 +179,7 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
     if(!_active(token))return;
     final code=word.languagePairKey.split('_')[source?0:1];
     final text=source?word.sourceWord:word.targetWord;
-    final original=ScriptDisplay.original(code,text);
+    final original=ScriptDisplay.original(code,text,rowId:word.id);
     if(ScriptDisplay.nativeCodes.containsKey(code)&&original==null){
       throw StateError('Original script unavailable or ambiguous for '+playlistLanguage(code));
     }
@@ -192,7 +190,8 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
     await _tts.setLanguage(lang);
     await _tts.setSpeechRate(_settings.speed);
     if(!_active(token))return;
-    await _tts.speak(original??text).timeout(const Duration(minutes:2));
+    final result=await _tts.speak(original??text).timeout(const Duration(minutes:2));
+    if(_active(token)&&result==0)throw StateError('Speech synthesis failed for '+playlistLanguage(lang));
   }
   Future<void> _play()async{
     if(_playing||_changing||_queue.isEmpty)return;
