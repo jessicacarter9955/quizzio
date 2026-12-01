@@ -6,12 +6,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: wordweaver-coverage-recovery
+  group: wordweaver-coverage-recovery-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +25,7 @@ jobs:
           python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 duckdb==1.4.4
           python -m nltk.downloader wordnet
           command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          PYTHONPATH=tools python -m unittest discover -s tools -p 'test_coverage_recovery.py'
           python tools/build_quizlab_corpus.py
           node tools/import_web_corpus.cjs
           python tools/expand_priority_corpus.py
