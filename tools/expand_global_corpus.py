@@ -187,20 +187,24 @@ def load_concepts(folder,terms,errors):
     for score,n,row in rows:
         if len(chosen)<12000:chosen.append(row)
         else:remaining.append(row)
-    covered=collections.Counter()
-    for row in chosen:
-        langs=row['translations'].keys()
-        for a in langs:
-            for b in langs:
-                if a!=b:covered[a,b]+=1
+    covered=collections.defaultdict(set)
+    def improvements(row,apply=False):
+        t={k:norm(v) for k,v in row['translations'].items() if v}
+        changed=False
+        for a,value in t.items():
+            for b in t:
+                if a==b:continue
+                seen=covered[a,b]
+                if len(seen)<GOAL['word'] and value not in seen:
+                    if not apply:return True
+                    seen.add(value);changed=True
+        return changed
+    for row in chosen:improvements(row,True)
     for row in remaining:
         if len(chosen)>=MAX_CONCEPTS:break
-        langs=row['translations'].keys()
-        if any(covered[a,b]<GOAL['word'] for a in langs for b in langs if a!=b):
+        if improvements(row):
             chosen.append(row)
-            for a in langs:
-                for b in langs:
-                    if a!=b:covered[a,b]+=1
+            improvements(row,True)
     # Add grammar decks from the *full* attested concept inventory, not
     # just the general-corpus coverage sample.
     from grammar_decks import build_grammar_decks
@@ -245,7 +249,9 @@ def main():
             print('Lexical source error:',repr(e),flush=True)
     from grammar_decks import report_grammar
     report_grammar(terms,codes,DIST)
-    after=matrix(terms,codes)
+    # General corpus coverage excludes grammar fallback pools, whose runtime
+    # selection is capped separately. This avoids inflating global coverage.
+    after=matrix([r for r in terms if not r['category'].startswith('Grammar | ')],codes)
     dirs=[(a,b,c) for a,targets in after.items() for b,c in targets.items()]
     complete=sum(all(c[k]>=v for k,v in GOAL.items()) for a,b,c in dirs)
     gaps=[{'source':a,'target':b,**c} for a,b,c in dirs if any(c[k]<v for k,v in GOAL.items())]

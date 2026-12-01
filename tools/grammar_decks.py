@@ -64,6 +64,17 @@ def closed_categories(en,sense):
 # Gender and formality are kept distinct where necessary.
 SEEDS=[
  ('Pronouns - Personal subject','I','io','yo','je','ich','я','eu'),
+ ('Pronouns - Personal subject','you (singular informal)','tu','tú','tu','du','ты','tu'),
+ ('Pronouns - Demonstrative','this one','questo','este','celui-ci','dieser','этот','este'),
+ ('Pronouns - Demonstrative','that one','quello','ese','celui-là','jener','тот','esse'),
+ ('Determiners - Demonstrative','this book','questo libro','este libro','ce livre','dieses Buch','эта книга','este livro'),
+ ('Pronouns - Possessive','mine (masculine singular)','il mio','el mío','le mien','meiner','мой','o meu'),
+ ('Pronouns - Relative','who (relative subject)','che','que','qui','der','который','que'),
+ ('Pronouns - Reciprocal','each other','l’un l’altro','el uno al otro','l’un l’autre','einander','друг друга','um ao outro'),
+ ('Articles - Definite and indefinite','the book','il libro','el libro','le livre','das Buch','','o livro'),
+ ('Articles - Definite and indefinite','a book','un libro','un libro','un livre','ein Buch','','um livro'),
+ ('Verbs - Auxiliaries and modals','can (ability)','potere','poder','pouvoir','können','мочь','poder'),
+ ('Verbs - Auxiliaries and modals','must (obligation)','dovere','deber','devoir','müssen','должен','dever'),
  ('Pronouns - Personal subject','we','noi','nosotros','nous','wir','мы','nós'),
  ('Pronouns - Personal subject','he','lui','él','il','er','он','ele'),
  ('Pronouns - Personal subject','she','lei','ella','elle','sie','она','ela'),
@@ -105,12 +116,12 @@ ADVERB_TYPES={'Frequency':'always usually often sometimes rarely seldom never fr
 def subcategory(p,en,syn):
     if p=='v':return syn.lexname().replace('verb.','').replace('_',' ').title()
     if p=='n':return syn.lexname().replace('noun.','').replace('_',' ').title()
-    if p=='a':return 'Descriptive / qualitative'
+    if p=='a':return 'Relational / classifying' if syn.lexname()=='adj.pert' else 'Descriptive / qualitative'
     if p=='r':
         return next((k for k,v in ADVERB_TYPES.items() if en in v.split()),'Other adverbs')
     return 'Other'
 def build_grammar_decks(rows,existing):
-    groups=collections.defaultdict(dict);extra=[]
+    groups=collections.defaultdict(lambda:collections.defaultdict(list));extra=[]
     def clone(row,label,sub,rank=None):
         value=dict(row)
         value.update(id='grammar:'+hashlib.sha256((label+'|'+row['id']).encode()).hexdigest()[:22],
@@ -125,16 +136,39 @@ def build_grammar_decks(rows,existing):
         if match:
             p,syn=match
             if p in TOPS:
-                old=groups[p].get(en)
-                if old is None or len(t)>len(old[0]['translations']):groups[p][en]=(row,syn)
+                groups[p][en].append((row,syn))
     for p,(label,limit) in TOPS.items():
-        ordered=sorted(groups[p].items(),key=lambda x:(-zipf_frequency(x[0],'en'),x[0]))[:limit]
-        for rank,(en,(row,syn)) in enumerate(ordered,1):
-            sub=subcategory(p,en,syn)
-            extra.append(clone(row,label,sub,rank))
-            if p=='r' and sub!='Other adverbs':extra.append(clone(row,'Grammar | Adverbs - '+sub,sub,rank))
+        ordered=sorted(groups[p].items(),key=lambda x:(-zipf_frequency(x[0],'en'),x[0]))
+        # Keep the canonical top list first, then include additional attested
+        # senses/lemmas only if they improve an underfilled directed deck.
+        # Native hydration enforces the goal and distinct source expressions.
+        seen=collections.defaultdict(set)
+        core=0;fallback=0
+        for rank,(en,senses) in enumerate(ordered,1):
+            senses.sort(key=lambda t:(-len(t[0]['translations']),t[0]['id']))
+            for n,(row,syn) in enumerate(senses):
+                t={k:normal(v) for k,v in row['translations'].items() if isinstance(v,str) and v.strip()}
+                core_item=rank<=limit and n==0
+                changes=[]
+                for a,value in t.items():
+                    for b in t:
+                        if a==b:continue
+                        values=seen[a,b]
+                        if len(values)<limit and value not in values:changes.append((a,b,value))
+                if not core_item and not changes:continue
+                for a,b,value in changes:seen[a,b].add(value)
+                sub=subcategory(p,en,syn)
+                result=clone(row,label,sub,rank)
+                result['grammar_limit']=limit
+                result['grammar_core']=core_item
+                extra.append(result)
+                if core_item:core+=1
+                else:fallback+=1
+                if p=='r' and sub!='Other adverbs' and core_item:
+                    extra.append(clone(row,'Grammar | Adverbs - '+sub,sub,rank))
+        print('Ranked grammar pool',label,'core',core,'fallback',fallback,flush=True)
     for i,(label,*texts) in enumerate(SEEDS):
-        t=dict(zip(('en','it','es','fr','de','ru','pt'),texts))
+        t={k:v for k,v in zip(('en','it','es','fr','de','ru','pt'),texts) if v}
         extra.append({'id':'grammar-seed:'+str(i),'kind':'word','category':'Grammar | '+label,
             'subtopic':label.split(' - ')[-1],'translations':t,'source':'WordWeaver authored context examples',
             'grammar_anchor':'en'})
@@ -145,16 +179,25 @@ def report_grammar(rows,codes,dist):
     groups=collections.defaultdict(list)
     for r in rows:
         if r['category'].startswith('Grammar | '):groups[r['category']].append(r)
-    result={}
+    result={};indices={c:i for i,c in enumerate(codes)}
     for cat,items in sorted(groups.items()):
-        counts={}
-        for a in codes:
-            for b in codes:
-                if a==b:continue
-                n=len({normal(r['translations'][a]) for r in items if r['translations'].get(a) and r['translations'].get(b)})
-                if n:counts[a+'>'+b]=n
+        per_source={a:{} for a in codes}
+        for r in items:
+            t={a:normal(v) for a,v in r['translations'].items() if a in indices and v}
+            mask=sum(1<<indices[a] for a in t)
+            for a,value in t.items():
+                m=per_source[a];m[value]=m.get(value,0)|mask
+        counts=collections.Counter()
+        for a,items_by_source in per_source.items():
+            for mask in items_by_source.values():
+                mask&=~(1<<indices[a])
+                while mask:
+                    bit=mask&-mask;b=codes[bit.bit_length()-1]
+                    counts[a+'>'+b]+=1;mask^=bit
         goal=next((v for label,v in TOPS.values() if label==cat),None)
-        result[cat]={'rows':len(items),'covered_pairings':len(counts),'goal_per_pair':goal,
-            'pairings_at_goal':sum(n>=goal for n in counts.values()) if goal else None,'counts':counts}
-    (dist/'grammar-coverage.json').write_text(json.dumps({'anchor':'en','frequency':'wordfreq; English lemma ranking; not source-language rank','total_pairings':len(codes)*(len(codes)-1),'topics':result},ensure_ascii=False))
+        counts={k:min(v,goal) if goal else v for k,v in counts.items()}
+        result[cat]={'rows':len(items),'core_rows':sum(r.get('grammar_core',False) for r in items),
+          'covered_pairings':len(counts),'goal_per_pair':goal,
+          'pairings_at_goal':sum(n>=goal for n in counts.values()) if goal else None,'counts':counts}
+    (dist/'grammar-coverage.json').write_text(json.dumps({'anchor':'en','frequency':'wordfreq; English lemma rank with availability fallback; not source-language rank','total_pairings':len(codes)*(len(codes)-1),'topics':result},ensure_ascii=False))
     print('GRAMMAR COVERAGE',json.dumps({k:{a:b for a,b in v.items() if a!='counts'} for k,v in result.items()}),flush=True)

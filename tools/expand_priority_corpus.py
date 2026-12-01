@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Build a licensed priority corpus without inventing word-sense joins."""
+from functools import lru_cache
 import concurrent.futures, hashlib, json, pathlib, re, sqlite3, subprocess, tempfile, time, unicodedata, urllib.request
 from pypinyin import lazy_pinyin, Style
 from pykakasi import kakasi
@@ -19,6 +20,7 @@ MIN_PHRASES=1000
 KAKASI=kakasi()
 RUS=dict(zip('абвгдежзийклмнопрстуфхцчшщъыьэюяё',['a','b','v','g','d','e','zh','z','i','y','k','l','m','n','o','p','r','s','t','u','f','kh','ts','ch','sh','shch','ʺ','y','ʹ','e','yu','ya','yo']))
 def norm(s): return ' '.join(unicodedata.normalize('NFC',s).casefold().split())
+@lru_cache(maxsize=100000)
 def romanize(lang,s):
     if lang=='ru': return ''.join(RUS.get(c.lower(),c).capitalize() if c.isupper() else RUS.get(c,c) for c in s)
     if lang=='zh': return ' '.join(lazy_pinyin(s,style=Style.TONE,errors=lambda x:[x]))

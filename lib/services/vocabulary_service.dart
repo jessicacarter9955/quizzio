@@ -70,6 +70,7 @@ class VocabularyService extends ChangeNotifier {
         seen.add('${w.kind}|${w.topic}\u0001${w.sourceWord.toLowerCase()}\u0001${w.targetWord.toLowerCase()}');
       }
     }
+    final rankedSources=<String,Set<String>>{};
     for (final raw in _originalQuizLabTerms) {
       if (raw is! Map<String, dynamic>) continue;
       final t = raw['translations'];
@@ -79,6 +80,12 @@ class VocabularyService extends ChangeNotifier {
       if (from.isEmpty || to.isEmpty) continue;
       final topic = quizLabTopicId((raw['category'] ?? 'General').toString());
       final kind = raw['kind'] == 'phrase' ? 'phrase' : 'word';
+      final grammarLimit=raw['grammar_limit'];
+      if(grammarLimit is int&&grammarLimit>0){
+        final selected=rankedSources.putIfAbsent(topic,()=> <String>{});
+        final source=from.toLowerCase().replaceAll(RegExp(r'\s+'),' ');
+        if(selected.length>=grammarLimit||!selected.add(source))continue;
+      }
       if (!seen.add('${kind}|${topic}\u0001${from.toLowerCase()}\u0001${to.toLowerCase()}')) continue;
       languageVocab.putIfAbsent(topic, () => <VocabularyWord>[]).add(
         VocabularyWord(

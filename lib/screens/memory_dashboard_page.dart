@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:wordweaver/models/memory_record.dart';
 import 'package:wordweaver/models/memory_statistics.dart';
 import 'package:wordweaver/models/language.dart';
