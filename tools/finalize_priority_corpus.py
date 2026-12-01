@@ -25,6 +25,8 @@ def isolate(original, imported):
         if old['id'] in ids or not old.get('source'):continue
         if old['id'] in seen:continue
         row=copy.deepcopy(old)
+        row['translations']={k:v for k,v in row['translations'].items() if k in CODES}
+        if len(row['translations'])<2:continue
         if not row['category'].startswith('Grammar | '):
             row['imported_category']=row['category']
             row['imported_subtopic']=row.get('subtopic','')
