@@ -90,14 +90,25 @@ def load_concepts(folder,terms,errors):
     with tarfile.open(path,'r:gz') as archive:
         members=[m for m in archive.getmembers() if m.isfile() and m.name.lower().endswith(('.tsv','.csv'))]
         print('Archive members:',[(m.name,m.size) for m in members],flush=True)
+        iso_to_code={v:k for k,v in ISO.items()}
+        for m in members:
+            if m.name.endswith('/languages.csv'):
+                _,reader=member_rows(archive,m)
+                for row in reader:
+                    code=iso_to_code.get(row.get('ISO639P3Code')) or mapping.get(row.get('Glottocode',''))
+                    if code:
+                        for value in (row.get('ID'),row.get('Glottocode')):
+                            if value:mapping[value]=code
+        print('Mapped language identifiers:',len(mapping),flush=True)
         for m in members:
             cols,_=member_rows(archive,m)
             print('Schema',m.name,cols,flush=True)
             h={field(c):c for c in cols}
             concept=pick(h,'conceptid','parameterid','concept','parameter')
-            language=pick(h,'languageid','glottocode','language','doculect','lang')
+            language=pick(h,'languageid','glottocode','languoid','language','doculect','lang')
             value=pick(h,'translation','form','value','word','text','entry')
-            desc=pick(h,'description','conceptdescription','gloss','meaning','definition','conceptname','source')
+            desc=pick(h,'description','conceptdescription','gloss','meaning','definition','conceptname','concept','source')
+            if desc==concept:desc=None
             if concept and language and value:candidates.append((m,concept,language,value,desc))
             # CLDF parameter table can carry the English sense separately.
             elif not language:
@@ -111,7 +122,11 @@ def load_concepts(folder,terms,errors):
         # Prefer the source table containing explicit English sense descriptions.
         m,c,l,v,d=max(candidates,key=lambda x:(x[4] is not None,x[0].size))
         _,reader=member_rows(archive,m)
+        print('Selected source table',m.name,'fields',c,l,v,d,flush=True)
+        seen_rows=0; selected_rows=0; lang_counts=collections.Counter(); examples=[]
         for row in reader:
+            seen_rows+=1
+            if len(examples)<5:examples.append({k:row.get(k) for k in (c,l,v,d) if k})
             cid=(row.get(c) or '').strip()
             lang=mapping.get((row.get(l) or '').strip())
             text=(row.get(v) or '').strip()
@@ -120,6 +135,8 @@ def load_concepts(folder,terms,errors):
             if d and row.get(d):descriptions.setdefault(cid,row[d])
             group=groups.setdefault(cid,{})
             group.setdefault(lang,text)
+            selected_rows+=1;lang_counts[lang]+=1
+        print('Source rows',seen_rows,'matched rows',selected_rows,'groups',len(groups),'language counts',dict(lang_counts),'examples',examples,flush=True)
     try:
         from wordfreq import zipf_frequency
     except ImportError:
@@ -212,6 +229,8 @@ def main():
     gaps=[{'source':a,'target':b,**c} for a,b,c in dirs if any(c[k]<v for k,v in GOAL.items())]
     report={'languages':len(codes),'directions':len(dirs),'target':GOAL,'fully_covered':complete,'gaps':gaps,
       'phrase_source_languages':sorted(loaded),'source_errors':errors,'before':before,'after':after,
+      'phrase_pairs_at_target':sum(c['phrase']>=GOAL['phrase'] for a,b,c in dirs),
+      'word_pairs_at_target':sum(c['word']>=GOAL['word'] for a,b,c in dirs),
       'rows':len(terms),'status':'complete' if not gaps and not errors else 'partial',
       'sources':{'FLORES-200':FLORES,'Wiktionary parallel translations':'https://doi.org/10.5281/zenodo.1286991'}}
     DIST.mkdir(exist_ok=True)
