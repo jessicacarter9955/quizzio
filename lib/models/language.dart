@@ -30,6 +30,7 @@ class Language {
     Language(code: 'ru', name: 'Russian', nativeName: 'Русский', flag: '🇷🇺'),
     Language(code: 'ja', name: 'Japanese', nativeName: '日本語', flag: '🇯🇵'),
     Language(code: 'zh', name: 'Chinese', nativeName: '中文', flag: '🇨🇳'),
+    Language(code: 'ar-latn', name: 'Arabic Latin', nativeName: 'Arabic Latin', flag: '🇸🇦'),
     Language(code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦'),
     Language(code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳'),
     Language(code: 'ko', name: 'Korean', nativeName: '한국어', flag: '🇰🇷'),

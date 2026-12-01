@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -39,6 +40,11 @@ class VocabularyService extends ChangeNotifier {
       final data = jsonDecode(await rootBundle.loadString(
         'assets/data/quizlab_terms.json')) as Map<String, dynamic>;
       _originalQuizLabTerms = data['terms'] as List<dynamic>? ?? [];
+      for(final raw in _originalQuizLabTerms){
+        if(raw is Map<String,dynamic> && raw['translations'] is Map<String,dynamic>){
+          ScriptDisplay.register(raw['translations'] as Map<String,dynamic>);
+        }
+      }
       // The build step already aligns the conversation JSONs with the original
       // multilingual rows. Do not append those questions again at runtime.
       _pairCountCache.clear();

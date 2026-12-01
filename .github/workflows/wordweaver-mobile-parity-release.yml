@@ -28,6 +28,11 @@ jobs:
           python3 tools/build_quizlab_corpus.py
           python3 -m unittest discover -s tools -p 'test_*.py'
           node tools/import_web_corpus.cjs
+      - name: Expand and audit priority language corpus
+        run: |
+          python3 -m pip install pypinyin pykakasi
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          python3 tools/expand_priority_corpus.py
       - name: Bundle Poppins fonts for offline use
         run: |
           mkdir -p assets/fonts
@@ -35,10 +40,16 @@ jobs:
             curl --fail --retry 3 -L "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$weight.ttf" -o "assets/fonts/Poppins-$weight.ttf"
           done
           curl --fail --retry 3 -L https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/OFL.txt -o assets/fonts/OFL.txt
+      - name: Corpus diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Corpus-Diagnostics
+          path: dist/*.json
       - run: flutter pub get
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release --target-platform android-arm64 --build-number=20
+      - run: flutter build apk --release --target-platform android-arm64 --build-number=21
       - name: Verify APK
         run: |
           mkdir -p dist
@@ -58,4 +69,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="wordweaver-mobile-parity-${GITHUB_SHA:0:8}"
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "WordWeaver Memory Skills and Progress preview" --notes "ARM64 release APK; published web corpus snapshot and native Memory Recall journal and 2-2 spaced repetition. CI signing, not Play Store signing."
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --title "WordWeaver Priority Multilingual Corpus preview" --notes "ARM64 release APK; published web corpus snapshot and native Memory Recall journal and 2-2 spaced repetition. CI signing, not Play Store signing."
