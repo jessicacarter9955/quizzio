@@ -1,0 +1,48 @@
+name: WordWeaver adverb and verb sprint
+on:
+  push:
+    branches: [feat/wordweaver-adverb-sprint]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Priority-Corpus
+          run-id: 46650637980
+          github-token: ${{ github.token }}
+          path: .
+      - name: Dependencies
+        run: |
+          python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+      - name: Recover adverbs and remaining verbs
+        run: |
+          PYTHONPATH=tools python -m unittest discover -s tools -p 'test_adverb_sprint.py'
+          python tools/adverb_sprint.py
+      - name: Preserve audit and corpus
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Adverb-Sprint
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Quantitative certification gate
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('dist/priority-final-coverage.json'))
+          if not r['quantitative_gate']:raise SystemExit('Incomplete quantitative coverage; saved artifact is a draft.')
+          PY
