@@ -1,0 +1,2 @@
+# Targeted recovery
+Reuses the baseline artifact. MaCoCu en-cnr only, explicit privacy flag, alignment >=0.90, deduplicated short sentences. Japanese readings use UniDic-lite and pykakasi; unresolved script is rejected. Readings are automatic and unreviewed. Direct English–Montenegrin coverage does not imply other pairs are complete. No new APK or paid service.

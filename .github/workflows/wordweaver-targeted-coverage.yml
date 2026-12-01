@@ -1,0 +1,46 @@
+name: WordWeaver targeted sentence recovery
+on:
+  push:
+    branches: [feat/wordweaver-targeted-coverage]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Recovery-Corpus
+          run-id: 46643571090
+          github-token: ${{ github.token }}
+          path: .
+      - name: Install dependencies and verify filters
+        run: |
+          python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 fugashi==1.5.1 unidic-lite==1.0.8 pyarrow==19.0.1
+          PYTHONPATH=tools python -m unittest discover -s tools -p 'test_targeted_phrases.py'
+      - name: Recover Japanese readings and Montenegrin sentences
+        run: python tools/recover_targeted_phrases.py
+      - name: Preserve generated corpus and measured coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Targeted-Corpus
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Check coverage
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('dist/recovery-coverage.json'))
+          if not r['full_gate']:raise SystemExit('Partial coverage; inspect evidence')
+          PY
