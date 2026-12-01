@@ -75,28 +75,27 @@ def load_flores(folder):
                 'translations':t,'source':'FLORES-200 / '+split,'license':'CC BY-SA 4.0'}
             add_roman(row);result.append(row)
     return result
-def load_dictionary(folder,pair,existing,topic_lookup):
+def load_dictionary(folder,pair,existing,topic_lookup,reverse=False):
     a,b=pair
-    name=f'{a}-{b}.sqlite3'
+    name=f'{b}-{a}.sqlite3' if reverse else f'{a}-{b}.sqlite3'
     path=download(DCT+name,folder/name)
     with sqlite3.connect(path) as db:
         cursor=db.execute('SELECT written_rep, trans_list FROM simple_translation WHERE max_score >= 100 ORDER BY rel_importance DESC, max_score DESC, written_rep')
         used=set(existing); used_source={x[0] for x in existing}; rows=[]
-        for source,variants in cursor:
-            if not isinstance(source,str) or not isinstance(variants,str):continue
-            source=source.strip()
-            if not valid_word(source) or norm(source) in used_source:continue
-            for target in variants.split(' | '):
-                target=target.strip()
+        for head,variants in cursor:
+            if not isinstance(head,str) or not isinstance(variants,str):continue
+            for variant in variants.split(' | '):
+                source,target=(variant.strip(),head.strip()) if reverse else (head.strip(),variant.strip())
+                if not valid_word(source) or norm(source) in used_source:continue
                 if not valid_word(target) or (norm(source),norm(target)) in used:continue
                 if b in SCRIPT and not re.search(SCRIPT[b],target):continue
                 category,subtopic=topic_lookup.get((a,norm(source)),('Core Vocabulary','Common dictionary terms'))
                 row={'id':'wikdict:'+a+'-'+b+':'+hashlib.sha256((source+'\0'+target).encode()).hexdigest()[:20],
                      'kind':'word','category':category,'subtopic':subtopic,
-                     'translations':{a:source,b:target},'source':'WikDict '+a+'-'+b+' 2026-11','license':'CC BY-SA'}
+                     'translations':{a:source,b:target},'source':'WikDict '+name.removesuffix('.sqlite3')+' 2026-11','license':'CC BY-SA'}
                 add_roman(row);rows.append(row)
                 used.add((norm(source),norm(target)));used_source.add(norm(source))
-                break
+                if not reverse or len(used_source)>=WORD_GOAL:break
             if len(used_source)>=WORD_GOAL:break
     print('WIKDICT',a,b,'new',len(rows),'distinct source words',len(used_source),flush=True)
     return rows
@@ -131,6 +130,11 @@ def main():
         with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
             jobs=[pool.submit(load_dictionary,folder,(a,b),existing,topic_lookup) for a,b,existing in tasks]
             for job in jobs:terms.extend(job.result())
+        # Fill sparse direct dictionaries using attested reverse entries only.
+        for a,b in PAIRS+[('it','en')]:
+            existing={key(r,a,b) for r in terms if r['kind']=='word' and a in r['translations'] and b in r['translations']}
+            if len({x[0] for x in existing})<WORD_GOAL:
+                terms.extend(load_dictionary(folder,(a,b),existing,topic_lookup,reverse=True))
         terms.extend(load_flores(folder))
     after=coverage(terms)
     issues=[]
@@ -141,6 +145,9 @@ def main():
             if a!=b and after[f'{a}>{b}']['phrase_unique_source']<MIN_PHRASES:issues.append(f'{a}>{b}: phrase count below {MIN_PHRASES}')
         if after[f'{a}>ru-latn']['word_unique_source']<MIN_WORDS:issues.append(f'{a}>ru-latn: word count below {MIN_WORDS}')
     DIST.mkdir(exist_ok=True)
+    notice='Vocabulary adaptations from WikDict (Karl Bartel, Wiktionary contributors via DBnary; CC BY-SA; https://www.wikdict.com/page/download), FLORES-200 (NLLB Team et al.; CC BY-SA 4.0; https://github.com/facebookresearch/flores/tree/main/flores200). Adaptations: selection, topic grouping, romanization. License: https://creativecommons.org/licenses/by-sa/4.0/\n'
+    (ASSET.parent/'priority_corpus_attribution.txt').write_text(notice,encoding='utf-8')
+    (DIST/'priority-corpus-attribution.txt').write_text(notice,encoding='utf-8')
     report={'before':before,'after':after,'rows':len(terms),'word_minimum':MIN_WORDS,'word_goal':WORD_GOAL,'phrase_minimum':MIN_PHRASES,'issues':issues,
             'sources':{'WikDict':DCT,'FLORES-200':'https://github.com/facebookresearch/flores/tree/main/flores200','mirror':FLORES},
             'limitations':['Dictionary entries are sense-ranked, not human-reviewed individually.','FLORES sentences are reading/translation material, not exclusively everyday dialogue.','Russian transliteration is orthographic; Chinese/Japanese/Korean readings are automatically generated and may need corrections.','Arabic Romanized uses published Arabizi with consonant substitutions.']}
