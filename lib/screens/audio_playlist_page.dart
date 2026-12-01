@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/background_playlist.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -158,17 +159,44 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
   bool _playing=false,_changing=false;
   String? _error;
   Future<void> _stopTask=Future.value();
+  Timer? _nativePoll;
+  bool _nativeStarted=false;
+  bool _nativeBusy=false;
+  bool _nativeDirty=false;
   VocabularyWord get _word=>_queue[_index];
   @override
-  void initState(){super.initState();WidgetsBinding.instance.addObserver(this);if(_settings.shuffle)_queue.shuffle();}
+  void initState(){super.initState();WidgetsBinding.instance.addObserver(this);if(_settings.shuffle)_queue.shuffle();if(BackgroundPlaylist.supported){_nativePoll=Timer.periodic(const Duration(milliseconds:700),(_)=>unawaited(_pollNative()));}}
   @override
-  void dispose(){WidgetsBinding.instance.removeObserver(this);_generation++;_playing=false;unawaited(_tts.stop());super.dispose();}
+  void dispose(){_nativePoll?.cancel();WidgetsBinding.instance.removeObserver(this);_generation++;_playing=false;if(BackgroundPlaylist.supported){if(_nativeStarted)unawaited(BackgroundPlaylist.command('stop'));}else{unawaited(_tts.stop());}super.dispose();}
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
-    // Foreground TTS player; do not imply lock-screen media service support.
+    if(BackgroundPlaylist.supported){if(state==AppLifecycleState.resumed)unawaited(_pollNative());return;}
     if(state==AppLifecycleState.paused||state==AppLifecycleState.detached){unawaited(_pause());}
   }
+  Future<void> _pollNative()async{
+    if(!mounted||!_nativeStarted||_nativeBusy)return;
+    try{
+      final state=await BackgroundPlaylist.state();
+      if(!mounted||_nativeBusy)return;
+      if(state['playlistId']!=_settings.id)return;
+      setState((){
+        _playing=state['playing']==true;
+        _index=(state['index'] as int? ?? _index).clamp(0,_queue.length-1).toInt();
+        _error=state['error'] as String?;
+        if(state['active']!=true)_nativeStarted=false;
+      });
+    }catch(e){if(mounted)setState(()=>_error=e.toString());}
+  }
+  Future<void> _nativeCommand(String action,{int? index})async{
+    try{await BackgroundPlaylist.command(action,index:index);}
+    catch(e){if(mounted)setState(()=>_error=e.toString());}
+  }
   Future<void> _pause()async{
+    if(BackgroundPlaylist.supported){
+      if(_nativeStarted)await _nativeCommand('pause');
+      if(mounted)setState(()=>_playing=false);
+      return;
+    }
     _generation++;
     if(mounted)setState(()=>_playing=false);
     _stopTask=_stopTask.catchError((Object _){}).then((_)async{await _tts.stop();});
@@ -194,7 +222,17 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
     if(_active(token)&&result==0)throw StateError('Speech synthesis failed for '+playlistLanguage(lang));
   }
   Future<void> _play()async{
-    if(_playing||_changing||_queue.isEmpty)return;
+    if(_playing||_changing||_queue.isEmpty||_nativeBusy)return;
+    if(BackgroundPlaylist.supported){
+      _nativeBusy=true;
+      try{
+        if(_nativeStarted&&!_nativeDirty){await BackgroundPlaylist.command('resume');}
+        else {await BackgroundPlaylist.start(_settings,_queue,_index);_nativeStarted=true;_nativeDirty=false;}
+        if(mounted)setState((){_playing=true;_error=null;});
+      }catch(e){if(mounted)setState(()=>_error=e.toString());}
+      finally{_nativeBusy=false;}
+      return;
+    }
     await _stopTask.catchError((Object _){});
     if(!mounted||_playing||_changing)return;
     final token=++_generation;
@@ -221,8 +259,9 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
   }
   Future<void> _jump(int index)async{
     if(_changing||_queue.isEmpty)return;
+    if(BackgroundPlaylist.supported&&_nativeStarted&&!_nativeDirty){await _nativeCommand('jump',index:index);if(mounted)setState(()=>_index=index%_queue.length);return;}
     final was=_playing;_changing=true;
-    try{await _pause();if(!mounted)return;setState((){_index=index%_queue.length;_error=null;});}
+    try{await _pause();if(!mounted)return;setState((){_index=index%_queue.length;_error=null;_nativeDirty=true;});}
     finally{_changing=false;}
     if(was&&mounted)unawaited(_play());
   }
@@ -232,7 +271,7 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
     try{
       await _pause();if(!mounted)return;final current=_word;
       setState((){
-        _settings=_settings.copyWith(shuffle:!_settings.shuffle);
+        _settings=_settings.copyWith(shuffle:!_settings.shuffle);_nativeDirty=true;
         _queue=List.of(_settings.words);
         if(_settings.shuffle)_queue.shuffle();
         _index=_queue.indexWhere((w)=>MemoryRecord.keyFor(w)==MemoryRecord.keyFor(current));
@@ -275,17 +314,17 @@ class _AudioPlaylistPlayerState extends State<AudioPlaylistPlayer> with WidgetsB
             IconButton(tooltip:'Previous',onPressed:()=>_jump((_index-1+_queue.length)%_queue.length),icon:const Icon(Icons.skip_previous)),
             FilledButton(onPressed:_playing?_pause:_play,style:FilledButton.styleFrom(shape:const CircleBorder(),padding:const EdgeInsets.all(18)),child:Icon(_playing?Icons.pause:Icons.play_arrow,size:32)),
             IconButton(tooltip:'Next',onPressed:()=>_jump((_index+1)%_queue.length),icon:const Icon(Icons.skip_next)),
-            IconButton(tooltip:'Repeat: '+_settings.repeat.name,onPressed:()=>setState(()=>_settings=_settings.copyWith(repeat:PlaylistRepeat.values[(_settings.repeat.index+1)%3])),
+            IconButton(tooltip:'Repeat: '+_settings.repeat.name,onPressed:_playing&&BackgroundPlaylist.supported?null:()=>setState((){_settings=_settings.copyWith(repeat:PlaylistRepeat.values[(_settings.repeat.index+1)%3]);_nativeDirty=true;}),
               color:_settings.repeat==PlaylistRepeat.off?null:theme.colorScheme.primary,icon:Icon(_settings.repeat==PlaylistRepeat.one?Icons.repeat_one:Icons.repeat)),
           ]),
           if(_error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(_error!,style:TextStyle(color:theme.colorScheme.error))),
           const SizedBox(height:8),
           Text('Repeat: '+_settings.repeat.name+' · '+(_settings.shuffle?'Shuffle on':'Shuffle off'),textAlign:TextAlign.center),
           SegmentedButton<PlaylistVoice>(segments:const [ButtonSegment(value:PlaylistVoice.source,label:Text('Source')),ButtonSegment(value:PlaylistVoice.target,label:Text('Target')),ButtonSegment(value:PlaylistVoice.both,label:Text('Both'))],
-            selected:{_settings.voice},onSelectionChanged:(v)=>setState(()=>_settings=_settings.copyWith(voice:v.first))),
-          Row(children:[const Text('Speed'),Expanded(child:Slider(value:_settings.speed,min:.25,max:.65,divisions:8,label:_settings.speed.toStringAsFixed(2),onChanged:(v)=>setState(()=>_settings=_settings.copyWith(speed:v)))),Text(_settings.speed.toStringAsFixed(2))]),
-          Row(children:[const Text('Pause'),Expanded(child:Slider(value:_settings.gap.toDouble(),min:0,max:8,divisions:8,label:_settings.gap.toString()+'s',onChanged:(v)=>setState(()=>_settings=_settings.copyWith(gap:v.round())))),Text(_settings.gap.toString()+'s')]),
-          const Text('Device text-to-speech · foreground playback',textAlign:TextAlign.center),
+            selected:{_settings.voice},onSelectionChanged:(v){if(_playing&&BackgroundPlaylist.supported)return;setState((){_settings=_settings.copyWith(voice:v.first);_nativeDirty=true;});}),
+          Row(children:[const Text('Speed'),Expanded(child:Slider(value:_settings.speed,min:.25,max:.65,divisions:8,label:_settings.speed.toStringAsFixed(2),onChanged:_playing&&BackgroundPlaylist.supported?null:(v)=>setState((){_settings=_settings.copyWith(speed:v);_nativeDirty=true;}))),Text(_settings.speed.toStringAsFixed(2))]),
+          Row(children:[const Text('Pause'),Expanded(child:Slider(value:_settings.gap.toDouble(),min:0,max:8,divisions:8,label:_settings.gap.toString()+'s',onChanged:_playing&&BackgroundPlaylist.supported?null:(v)=>setState((){_settings=_settings.copyWith(gap:v.round());_nativeDirty=true;}))),Text(_settings.gap.toString()+'s')]),
+          Text(BackgroundPlaylist.supported?'Android media service · screen-off playback. Pause to change voice, speed and repeat. Leaving this player stops playback.':'Device text-to-speech · foreground playback',textAlign:TextAlign.center),
         ])),
         const Divider(height:1),
         Expanded(flex:3,child:ListView.builder(itemCount:_queue.length,itemBuilder:(_,i){
