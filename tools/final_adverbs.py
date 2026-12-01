@@ -63,21 +63,31 @@ def feature(node,name):
     if node is None:return ''
     return next((f.attrib.get('val','') for f in node.findall('feat') if f.attrib.get('att')==name),'')
 def parse(path):
-    for event,e in ET.iterparse(path,events=('end',)):
-        if e.tag.rsplit('}',1)[-1]!='LexicalEntry':continue
-        if feature(e,'partOfSpeech')=='부사':
-            ko=feature(e.find('Lemma'),'writtenForm')
-            if accepted('ko',ko):
-                for i,sense in enumerate(e.findall('Sense')):
-                    opts={'ko':{ko:''}}
-                    for equivalent in sense.findall('Equivalent'):
-                        lang=LANG.get(feature(equivalent,'language'))
-                        if lang:
-                            for v in options(feature(equivalent,'lemma'),lang):
-                                opts.setdefault(lang,{})[v]=''
-                    if len(opts)>1:
-                        yield str(e.attrib.get('val',e.attrib.get('id',ko)))+':'+str(i),opts
-        e.clear()
+    # Isolate complete lexical entries at byte boundaries. Reject malformed
+    # entries individually instead of repairing or inventing lexical values.
+    # An invalid XML token in an example must not abort the remaining file.
+    bad=0;total=0
+    data=path.read_bytes()
+    for match in re.finditer(rb'<LexicalEntry(?=[\s>])[^>]*>.*?</LexicalEntry\s*>',data,re.S):
+        total+=1
+        try:e=ET.fromstring(match.group())
+        except ET.ParseError:
+            bad+=1;continue
+        if feature(e,'partOfSpeech')!='부사':continue
+        ko=feature(e.find('Lemma'),'writtenForm')
+        if not accepted('ko',ko):continue
+        for i,sense in enumerate(e.findall('Sense')):
+            opts={'ko':{ko:''}}
+            for equivalent in sense.findall('Equivalent'):
+                lang=LANG.get(feature(equivalent,'language'))
+                if lang:
+                    for v in options(feature(equivalent,'lemma'),lang):
+                        opts.setdefault(lang,{})[v]=''
+            if len(opts)>1:
+                yield str(e.attrib.get('val',e.attrib.get('id',ko)))+':'+str(i),opts
+    if not total:raise ValueError('No complete lexical entries in '+path.name)
+    print('XML ENTRY VALIDATION',path.name,'entries',total,'malformed skipped',bad,flush=True)
+
 
 class SenseIndex:
     def __init__(self,rows):

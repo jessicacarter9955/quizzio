@@ -17,8 +17,8 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: WordWeaver-Adverb-Sprint
-          run-id: 46651905523
+          name: WordWeaver-Final-Adverbs
+          run-id: 46655174562
           github-token: ${{ github.token }}
           path: .
       - name: Dependencies
