@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
@@ -143,11 +144,11 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
                     padding: const EdgeInsets.all(24),
                     child: Column(mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(GrammarPracticeService().display(current, source: true), textAlign: TextAlign.center,
+                        Text(ScriptDisplay.wordLabel(current.languagePairKey,GrammarPracticeService().display(current, source: true),source:true), textAlign: TextAlign.center,
                             style: theme.textTheme.headlineMedium),
                         const SizedBox(height: 24),
                         if (_showAnswer)
-                          Text(GrammarPracticeService().display(current, source: false), textAlign: TextAlign.center,
+                          Text(ScriptDisplay.wordLabel(current.languagePairKey,GrammarPracticeService().display(current, source: false),source:false), textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall?.copyWith(
                                 color: theme.colorScheme.onSurface))
                         else

@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/language_pair.dart';
@@ -311,7 +312,8 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
       stripAccents: _ignoreAccents,
     );
     final givenNorm = _normalizeForCompare(given, stripAccents: _ignoreAccents);
-    final isCorrect = givenNorm == expectedNorm;
+    final native = ScriptDisplay.original(widget.languagePair.targetLanguage.code,q.word.targetWord);
+    final isCorrect = givenNorm == expectedNorm || (spoken && native != null && givenNorm == _normalizeForCompare(native,stripAccents:_ignoreAccents));
     setState(() {
       hasAnswered = true;
       lastAnswerCorrect = isCorrect;
@@ -502,7 +504,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
               ),
               const SizedBox(height: 24),
               Text(
-                "How do you write '${_capitalize(GrammarPracticeService().display(question.word, source: true))}' in ${widget.languagePair.targetLanguage.name}?",
+                "How do you write '${ScriptDisplay.label(widget.languagePair.sourceLanguage.code,_capitalize(GrammarPracticeService().display(question.word, source: true)))}' in ${widget.languagePair.targetLanguage.name}?",
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onSurface,
@@ -595,7 +597,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
                 Text(
                   lastAnswerCorrect!
                       ? 'Correct!'
-                      : "Correct answer: ${_target(question)}",
+                      : "Correct answer: ${ScriptDisplay.label(widget.languagePair.targetLanguage.code,_target(question))}",
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: lastAnswerCorrect!
                         ? const Color(0xFF28620A)

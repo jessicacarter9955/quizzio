@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
 import 'package:flutter/material.dart';
@@ -178,7 +179,7 @@ class _QuizPageState extends State<QuizPage> {
     final options = _currentShuffledAnswers ?? [q.correctAnswer, ...q.wrongAnswers];
     final normalized = _normalizeSpoken(spoken);
     // Do not turn unrecognized speech into a guessed multiple-choice answer.
-    final exact = options.where((o) => _normalizeSpoken(_displayAnswer(o)) == normalized).toList();
+    final exact = options.where((o) => (_normalizeSpoken(_displayAnswer(o)) == normalized || _normalizeSpoken(ScriptDisplay.audio(widget.languagePair.targetLanguage.code,o)) == normalized)).toList();
     if (exact.length != 1) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No unique option recognized. Please try again.')));
       return;
@@ -429,7 +430,7 @@ class _QuizPageState extends State<QuizPage> {
                   Expanded(
                     child: Text(
                       l10n.quizPromptHowDoYouSay(
-                        _capitalize(GrammarPracticeService().display(question.word, source: true)),
+                        ScriptDisplay.label(widget.languagePair.sourceLanguage.code,_capitalize(GrammarPracticeService().display(question.word, source: true))),
                         widget.languagePair.targetLanguage.name,
                       ),
                       maxLines: 3,
@@ -500,7 +501,7 @@ class _QuizPageState extends State<QuizPage> {
                             }
 
                             return AnswerOption(
-                              answer: _capitalize(_displayAnswer(answer)),
+                              answer: ScriptDisplay.label(widget.languagePair.targetLanguage.code,_capitalize(_displayAnswer(answer))),
                               onTap: () => handleAnswer(answer),
                               backgroundColor: backgroundColor,
                               borderColor: borderColor,

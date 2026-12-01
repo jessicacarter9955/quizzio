@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -63,7 +64,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
       final supported=await _tts.isLanguageAvailable(lang);
       if(supported!=true){_message('No installed audio voice for this language.');return;}
       await _tts.setLanguage(lang);await _tts.awaitSpeakCompletion(true);
-      await _tts.speak(_word.targetWord);
+      await _tts.speak(ScriptDisplay.audio(_word.languagePairKey.split('_').last,_word.targetWord));
       if(mounted&&index==_index)setState(()=>_played=true);
     }catch(_){_message('Audio unavailable on this device.');}
   }
@@ -91,7 +92,8 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
   }
   Future<void> _submit(String given) async{
     if(given.trim().isEmpty)return;
-    await _answer(MemoryRecord.normalize(given)==MemoryRecord.normalize(_expected),given:given);
+    final native=ScriptDisplay.original(_word.languagePairKey.split('_').last,_word.targetWord);
+    await _answer(MemoryRecord.normalize(given)==MemoryRecord.normalize(_expected)||(_skill==MemorySkill.speaking&&native!=null&&MemoryRecord.normalize(given)==MemoryRecord.normalize(native)),given:given);
   }
   Future<void> _answer(bool correct,{String given=''}) async{
     if(_busy||_result!=null||(_selfRated&&!_revealed)||(_skill==MemorySkill.listening&&!_played))return;
@@ -135,9 +137,9 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
           if(_skill==MemorySkill.listening) ...[
             const Text('Listen and translate'),const SizedBox(height:12),
             FilledButton.tonalIcon(onPressed:_play,icon:const Icon(Icons.volume_up),label:const Text('Play audio')),
-          ]else Text(_word.sourceWord,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),
+          ]else Text(ScriptDisplay.wordLabel(_word.languagePairKey,_word.sourceWord,source:true),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),
           if(_revealed||_result!=null)...[
-            const SizedBox(height:20),Text(_skill==MemorySkill.listening?_word.targetWord+' → '+_expected:_expected,
+            const SizedBox(height:20),Text(_skill==MemorySkill.listening?ScriptDisplay.wordLabel(_word.languagePairKey,_word.targetWord,source:false)+' → '+ScriptDisplay.wordLabel(_word.languagePairKey,_expected,source:true):ScriptDisplay.wordLabel(_word.languagePairKey,_expected,source:false),
               textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge),
           ],
         ]))),
@@ -152,7 +154,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
             const SizedBox(width:8),Expanded(child:FilledButton(onPressed:_busy?null:()=>_answer(true),child:const Text('Remembered')))]),
         ]else if(_skill==MemorySkill.quiz)...[
           if(_options.isEmpty)const Text('No alternative translations for this item. Choose another skill.'),
-          for(final option in _options) Padding(padding:const EdgeInsets.only(bottom:8),child:OutlinedButton(onPressed:_busy?null:()=>_submit(option),child:Text(option))),
+          for(final option in _options) Padding(padding:const EdgeInsets.only(bottom:8),child:OutlinedButton(onPressed:_busy?null:()=>_submit(option),child:Text(ScriptDisplay.wordLabel(_word.languagePairKey,option,source:false)))),
           if(_options.isEmpty)TextButton(onPressed:()=>setState((){_index++;_prepare();}),child:const Text('Skip item')),
         ]else if(_skill==MemorySkill.speaking)...[
           const Text('Say the translation aloud. Speech recognition checks the recognized words, not accent quality.'),

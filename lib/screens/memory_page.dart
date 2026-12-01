@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/screens/memory_dashboard_page.dart';
 import 'package:wordweaver/screens/memory_skill_review_page.dart';
 import 'package:flutter/material.dart';
@@ -86,8 +87,8 @@ class _MemoryPageState extends State<MemoryPage> {
     showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,
       builder:(context)=>SafeArea(child:SizedBox(height:MediaQuery.sizeOf(context).height*.72,
         child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text(r.word.sourceWord,style:Theme.of(context).textTheme.titleLarge),
-          Text(r.word.targetWord,style:Theme.of(context).textTheme.titleMedium),
+          Text(ScriptDisplay.wordLabel(r.word.languagePairKey,r.word.sourceWord,source:true),style:Theme.of(context).textTheme.titleLarge),
+          Text(ScriptDisplay.wordLabel(r.word.languagePairKey,r.word.targetWord,source:false),style:Theme.of(context).textTheme.titleMedium),
           const SizedBox(height:8),
           Text(memoryPair(r.word.languagePairKey)),
           Text(r.topics.map(memoryTopic).join(' · ')),
@@ -169,9 +170,9 @@ class _MemoryPageState extends State<MemoryPage> {
             return Card(elevation:0,margin:const EdgeInsets.only(bottom:8),child:ListTile(
               onTap:()=>_detail(r),
               leading:Icon(Icons.circle,size:13,color:memoryColor(a.status)),
-              title:Text(r.word.sourceWord,style:const TextStyle(fontWeight:FontWeight.w600)),
+              title:Text(ScriptDisplay.wordLabel(r.word.languagePairKey,r.word.sourceWord,source:true),style:const TextStyle(fontWeight:FontWeight.w600)),
               subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(r.word.targetWord),
+                Text(ScriptDisplay.wordLabel(r.word.languagePairKey,r.word.targetWord,source:false)),
                 Text(memoryPair(r.word.languagePairKey)+' · '+r.topics.map(memoryTopic).join(' / '),style:Theme.of(context).textTheme.labelSmall),
                 const SizedBox(height:4),
                 Text(memoryLabel(a.status)+' · '+a.firstWeek.toString()+'/2 | '+a.secondWeek.toString()+'/2',

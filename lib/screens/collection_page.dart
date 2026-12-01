@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/language.dart';
 import 'package:wordweaver/models/language_pair.dart';
@@ -209,9 +210,9 @@ class _CollectionPageState extends State<CollectionPage> {
                   return Card(elevation: 0, margin: const EdgeInsets.only(bottom: 8),
                     child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
-                        Expanded(child: Text(e.display.sourceWord, style: const TextStyle(fontWeight: FontWeight.w600))),
+                        Expanded(child: Text(ScriptDisplay.wordLabel(e.display.languagePairKey,e.display.sourceWord,source:true), style: const TextStyle(fontWeight: FontWeight.w600))),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(e.display.targetWord, textAlign: TextAlign.end)),
+                        Expanded(child: Text(ScriptDisplay.wordLabel(e.display.languagePairKey,e.display.targetWord,source:false), textAlign: TextAlign.end)),
                         IconButton(tooltip: 'Save or remove', onPressed: () => saved.toggleWord(e.original),
                           icon: Icon(saved.isSavedWord(e.original) ? Icons.star : Icons.star_border, color: Colors.amber)),
                       ]),

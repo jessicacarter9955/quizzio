@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,11 +132,11 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
               onSelected: _checked ? null : (_) => setState(() => _copy = true)),
           ]),
           const Spacer(),
-          Text(GrammarPracticeService().display(w, source: true), textAlign: TextAlign.center,
+          Text(ScriptDisplay.wordLabel(w.languagePairKey,GrammarPracticeService().display(w, source: true),source:true), textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium),
           if (_copy) ...[
             const SizedBox(height: 12),
-            Text(GrammarPracticeService().display(w, source: false), textAlign: TextAlign.center,
+            Text(ScriptDisplay.wordLabel(w.languagePairKey,GrammarPracticeService().display(w, source: false),source:false), textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: theme.colorScheme.primary)),
           ],

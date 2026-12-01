@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -350,8 +351,8 @@ class _PatternScreenState extends State<PatternScreen> {
                     final saved = _savedService.isSavedWord(w);
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(w.sourceWord),
-                      subtitle: Text(w.targetWord,
+                      title: Text(ScriptDisplay.wordLabel(w.languagePairKey,w.sourceWord,source:true)),
+                      subtitle: Text(ScriptDisplay.wordLabel(w.languagePairKey,w.targetWord,source:false),
                           maxLines: 2, overflow: TextOverflow.ellipsis),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
