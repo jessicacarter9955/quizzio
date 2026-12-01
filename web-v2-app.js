@@ -900,7 +900,7 @@ function startGame(explicitPool=null,fromPatterns=false,returnTab=null){ui.patte
 function newQuestion(){if(!ui.session){ui.question=null;return}const sess=ui.session;if(sess.index>=sess.items.length){ui.question=null;return}const candidate=sess.items[sess.index];ui.question=candidate;ui.options=howManyOptions(candidate,terms.filter(eligible));ui.revealed=false;ui.answer=-1;ui.typedHint=false;ui.typedRevealed=false;ui.typedEntry='';ui.typedSubmitted=false;ui.qIndex=sess.index+1}
 function advance(){if(!ui.session)return;ui.session.index++;newQuestion();render()}
 function normalized(s){return matchingForm(s)}
-function markTyping(correct,shown,entry){if(ui.typedSubmitted)return;const t=ui.question;const mode=ui.session?.writingStyle==='copy'?'copy':'recall';state.typingHistory.push({id:t.id,src:state.src,dst:state.dst,kind:t.k,mode,copyLang:mode==='copy'?ui.session.copyLang:null,fromPatterns:!!ui.patternFromNav,correct,shown,typed:entry||'',at:new Date().toISOString()});logPatternAnswer(t,mode,correct,shown);if(state.typingHistory.length>30000)state.typingHistory=state.typingHistory.slice(-30000);ui.typedSubmitted=true;ui.typedRevealed=shown;if(correct)ui.session.correct++;else if(shown)ui.session.skipped++;else ui.session.wrong++;persist();render()}
+function markTyping(correct,shown,entry){if(ui.typedSubmitted)return;const t=ui.question;const mode=ui.session?.writingStyle==='copy'?'copy':'recall';state.typingHistory.push({id:t.id,src:state.src,dst:state.dst,kind:t.k,mode,copyLang:mode==='copy'?ui.session.copyLang:null,fromPatterns:!!ui.patternFromNav,correct,shown,assisted:!!ui.typedHint||!!shown||mode==='copy',typed:entry||'',at:new Date().toISOString()});logPatternAnswer(t,mode,correct,shown);if(state.typingHistory.length>30000)state.typingHistory=state.typingHistory.slice(-30000);ui.typedSubmitted=true;ui.typedRevealed=shown;if(correct)ui.session.correct++;else if(shown)ui.session.skipped++;else ui.session.wrong++;persist();render()}
 function similarityKey(t){return `${t.id}:${state.src}>${state.dst}`}
 function setSimilarity(val){state.similarity[similarityKey(ui.question)]=val;logPatternAnswer(ui.question,'color',true);ui.session.correct++;persist();advance()}
 function quizReturnTarget(){return ui.quizReturnTab||(ui.patternFromNav?'patterns':'home')}
@@ -1047,219 +1047,168 @@ document.getElementById('topInfo')?.addEventListener('click',()=>{alert(`Quiz La
 window.QuizLabSyncHooks={state,terms,persist,render};
 render();
 })();
-/* Quiz Lab offline-first Supabase sync. The browser remains fully usable without cloud. */
+/* WordWeaver shared learning journal. The legacy 3-2-1 review remains separate.
+   Only real attempts are synced. Account binding and explicit upload protect local history. */
 (() => {
   'use strict';
-  const app = window.QuizLabSyncHooks;
-  const config = window.QUIZLAB_SUPABASE_CONFIG || {};
-  const api = config.url && config.publishableKey && window.supabase
-    ? window.supabase.createClient(config.url, config.publishableKey) : null;
-  if (!app) return;
-  const {state, terms, persist, render} = app;
-  const ownerKey = 'quizlab.sync.owner.v1';
-  const known = new Map(terms.map(t => [t.id, t]));
-  let user = null, busy = false, applying = false, timer = null;
-  let message = api ? 'Sign in on both devices to sync progress.'
-    : 'Cloud sync is ready in the code, but needs the Supabase project URL and publishable key.';
-  const freshId = () => (window.crypto && crypto.randomUUID)
-    ? crypto.randomUUID() : 'web-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-  const dateDay = date => {
-    const d = new Date(date);
-    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
-  };
-  const normalizedEvent = (entry, type) => {
-    if (!entry.event_id) entry.event_id = freshId();
-    const at = entry.at && !Number.isNaN(Date.parse(entry.at)) ? entry.at : new Date().toISOString();
-    const payload = type === 'quiz_answer' ? {
-      item_id: 'language:' + entry.id + ':' + entry.src + '>' + entry.dst,
-      topic: (entry.category || '') + ' / ' + (entry.sub || ''),
-      category: 'language', source_lang: entry.src, target_lang: entry.dst,
-      correct: !!entry.c, rating: entry.rating || (entry.c ? 'good' : 'again'),
-      elapsed_ms: 0, kind: entry.kind || 'word'
-    } : {web_record: entry};
-    return {event_id: entry.event_id, event_type: type, occurred_at: at, payload};
-  };
-
-  function reviewStep(previous, correct, rating, at) {
-    const now = new Date(at), p = {...previous};
-    let start = p.start ? new Date(p.start)
-      : new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    let week = Math.floor((dateDay(now) - dateDay(start)) / 7);
-    if (p.mastered && !correct) {
-      start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      p.w1 = p.w2 = p.w3 = 0; p.mastered = false; week = 0;
-    }
-    const missed = week < 0 || week > 2 || (week >= 1 && p.w1 < 3) || (week >= 2 && p.w2 < 2);
-    if (!p.mastered && missed) {
-      start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      p.w1 = p.w2 = p.w3 = 0; week = 0;
-    }
-    if (correct && !p.mastered) {
-      if (week === 0) p.w1++;
-      else if (week === 1) p.w2++;
-      else if (week === 2) p.w3++;
-      p.mastered = p.w1 >= 3 && p.w2 >= 2 && p.w3 >= 1;
-    }
-    p.c += correct ? 1 : 0;
-    p.w += correct ? 0 : 1;
-    p.streak = correct ? 0 : p.streak + 1;
-    p.start = start.toISOString();
-    p.next = null;
-    if (!p.mastered) {
-      const minutes = !correct || rating === 'again' ? 5 :
-        rating === 'hard' ? 360 : rating === 'easy' ? 4320 : 1440;
-      let next = new Date(now.getTime() + minutes * 60000);
-      const quota = [3, 2, 1][week];
-      const count = [p.w1, p.w2, p.w3][week];
-      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (week + 1) * 7);
-      if (count >= quota) next = end;
-      else if (next > end) next = new Date(end.getTime() - 60000);
-      p.next = next.toISOString();
-    }
-    return p;
+  const app=window.QuizLabSyncHooks, config=window.QUIZLAB_SUPABASE_CONFIG||{};
+  if(!app)return;
+  const {state,terms,persist,render}=app;
+  const api=config.url&&config.publishableKey&&window.supabase?
+    window.supabase.createClient(config.url,config.publishableKey):null;
+  const byId=new Map(terms.map(t=>[String(t.id),t]));
+  const ownerKey='wordweaver.learning.sync.owner.v1';
+  const oldOwnerKey='quizlab.sync.owner.v1';
+  const aliases={"food":"food","food_drink":"food","food_and_drinks":"food","food_and_drink":"food","body":"body","body_parts":"body","family":"family_and_relationships","family_relationships":"family_and_relationships","family_and_relationships":"family_and_relationships","health":"health","home":"home_and_rooms","house":"home_and_rooms","home_and_rooms":"home_and_rooms","services":"services","countries":"countries","measurements":"unit_of_measurement","unit_of_measurement":"unit_of_measurement","animals":"fauna","fauna":"fauna","emotions":"emotions_and_senses","emotions_and_senses":"emotions_and_senses","sports":"sports","sport":"sports","hobbies":"hobbies","hobbies_and_leisure":"hobbies","school":"school","work":"work","jobs":"work","transport":"transportation","transportation":"transportation","plants":"flora","flora":"flora","shopping":"shopping_mall","shopping_mall":"shopping_mall","conversation":"conversation","conversations":"conversation","general_conversation":"conversation"};
+  const roman={ru_it:'ru-latn',zh_it:'zh-latn',ja_it:'ja-latn',ko_it:'ko-latn',ar_it:'ar-latn'};
+  const normalize=s=>String(s).trim().toLowerCase().replace(/\s+/g,' ');
+  const code=s=>roman[s]||s;
+  const topic=s=>{const slug=String(s||'General').toLowerCase().trim().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');return aliases[slug]||'quizlab_'+(slug||'general');};
+  const keyFor=w=>JSON.stringify([w.languagePairKey,w.kind,normalize(w.sourceWord),normalize(w.targetWord)]);
+  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const canonical=(w,a)=>[w.languagePairKey,w.kind,normalize(w.sourceWord),normalize(w.targetWord),Date.parse(a.at),a.correct,a.mode,a.topic,a.subtopic||'',!!a.assisted];
+  async function eventId(w,a){
+    const value=JSON.stringify(canonical(w,a));
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
   }
-
-  function rebuildReview() {
-    const grouped = new Map();
-    for (const answer of state.attempts) {
-      if (!answer.id || !answer.src || !answer.dst) continue;
-      const key = 'language:' + answer.id + ':' + answer.src + '>' + answer.dst;
-      if (!grouped.has(key)) grouped.set(key, []);
-      grouped.get(key).push(answer);
-    }
-    for (const [key, answers] of grouped) {
-      answers.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) ||
-        String(a.event_id).localeCompare(String(b.event_id)));
-      let value = {w1: 0, w2: 0, w3: 0, c: 0, w: 0, streak: 0, mastered: false, start: null, next: null};
-      for (const a of answers) value = reviewStep(value, !!a.c, a.rating || 'good', a.at);
-      state.progress[key] = value;
-    }
+  function convert(e,mode){
+    const t=byId.get(String(e.id)),at=new Date(e.at);
+    if(!t||!e.src||!e.dst||!t.t[e.src]||!t.t[e.dst]||!Number.isFinite(at.getTime()))return null;
+    const source=String(t.t[e.src]).trim(),target=String(t.t[e.dst]).trim(),pair=code(e.src)+'_'+code(e.dst);
+    if(!source||!target||code(e.src)===code(e.dst))return null;
+    const w={id:String(t.id),sourceWord:source,targetWord:target,languagePairKey:pair,
+      topic:topic(t.c),subtopic:String(t.s||''),kind:t.k==='phrase'?'phrase':'word',createdAt:at.toISOString()};
+    const a={at:at.toISOString(),correct:mode==='quiz-touch'?!!e.c:!!e.correct,mode,
+      topic:w.topic,subtopic:w.subtopic,
+      // Older typing rows did not record hints. Do not treat unknown assistance as verified.
+      assisted:mode==='copy'||(mode==='writing'&&(e.assisted!==false||!!e.shown))};
+    return {word:w,attempt:a};
   }
-
-  async function syncNow() {
-    if (busy || !api || !user) return;
-    const owner = localStorage.getItem(ownerKey);
-    if (owner && owner !== user.id) throw new Error('Local progress is already linked to another Supabase account. Sign in with that account.');
-    busy = true;
-    message = 'Syncing quiz history…'; renderPanel();
-    try {
-      applying = true;
-      const local = [
-        ...state.attempts.map(a => normalizedEvent(a, 'quiz_answer')),
-        ...state.typingHistory.map(a => normalizedEvent(a, 'writing_attempt')),
-        ...state.patternAttempts.map(a => normalizedEvent(a, 'pattern_attempt')),
-      ];
-      persist();
-      applying = false;
-      for (let i = 0; i < local.length; i += 200) {
-        const rows = local.slice(i, i + 200).map(e => ({...e, user_id: user.id}));
-        const {error} = await api.from('quiz_sync_events')
-          .upsert(rows, {onConflict: 'user_id,event_id', ignoreDuplicates: true});
-        if (error) throw error;
+  if(!Array.isArray(state.cloudRecallAttempts))state.cloudRecallAttempts=[];
+  let user=null,busy=false,remote=[],chosen=null,revealed=false;
+  let message=api?'Sign in with the same account on Android and web.':'Cloud connection unavailable.';
+  async function syncNow(){
+    if(!api||!user||busy)return;
+    const owner=user.id,previous=localStorage.getItem(ownerKey)||localStorage.getItem(oldOwnerKey);
+    if(previous&&previous!==owner){message='This browser journal belongs to another account. No data uploaded.';panel();return;}
+    busy=true;message='Syncing learning journal…';panel();
+    try{
+      localStorage.setItem(ownerKey,owner);
+      const events=[
+        ...(state.attempts||[]).filter(e=>!e.cloud_native).map(e=>convert(e,'quiz-touch')),
+        ...(state.typingHistory||[]).filter(e=>!e.cloud_native).map(e=>convert(e,e.mode==='copy'?'copy':'writing')),
+        ...state.cloudRecallAttempts
+      ].filter(Boolean);
+      // Pattern choice/typing history duplicates the main answer logs; never count twice.
+      const unique=new Map();
+      for(let offset=0;offset<events.length;offset+=200){
+        const batch=await Promise.all(events.slice(offset,offset+200).map(async e=>({...e,user_id:owner,event_id:await eventId(e.word,e.attempt),occurred_at:e.attempt.at})));
+        for(const row of batch)unique.set(row.event_id,row);
       }
-      const remote = [];
-      for (let offset = 0; ; offset += 500) {
-        const {data, error} = await api.from('quiz_sync_events')
-          .select('event_id,event_type,occurred_at,payload').eq('user_id', user.id)
-          .order('occurred_at', {ascending: true}).order('event_id', {ascending: true})
-          .range(offset, offset + 499);
-        if (error) throw error;
-        remote.push(...data);
-        if (data.length < 500) break;
+      const rows=[...unique.values()];
+      for(let offset=0;offset<rows.length;offset+=200){
+        const {error}=await api.from('wordweaver_learning_events').upsert(rows.slice(offset,offset+200),{onConflict:'user_id,event_id',ignoreDuplicates:true});
+        if(error)throw error;
       }
-      if ((await api.auth.getUser()).data.user?.id !== user.id) throw new Error('Account changed during sync.');
-      const seen = new Set([...state.attempts, ...state.typingHistory, ...state.patternAttempts].map(x => x.event_id));
-      let added = 0;
-      applying = true;
-      for (const e of remote) {
-        if (seen.has(e.event_id)) continue;
-        const p = e.payload || {};
-        if (e.event_type === 'quiz_answer' && typeof p.item_id === 'string') {
-          const match = /^language:(.*):([^:]+)>([^:]+)$/.exec(p.item_id);
-          if (!match) continue;
-          const [, id, src, dst] = match;
-          const term = known.get(id);
-          state.attempts.push({event_id: e.event_id, at: e.occurred_at, id, src, dst,
-            c: !!p.correct, rating: p.rating || 'good', kind: term?.k || p.kind || 'word',
-            category: term?.c || 'Language', sub: term?.s || ''});
-        } else if ((e.event_type === 'writing_attempt' || e.event_type === 'pattern_attempt') &&
-                   p.web_record && typeof p.web_record === 'object') {
-          const entry = {...p.web_record, event_id: e.event_id};
-          (e.event_type === 'writing_attempt' ? state.typingHistory : state.patternAttempts).push(entry);
-        } else continue;
-        seen.add(e.event_id); added++;
+      const pulled=[];
+      for(let offset=0;;offset+=500){
+        const {data,error}=await api.from('wordweaver_learning_events').select('event_id,word,attempt').eq('user_id',owner)
+          .order('occurred_at',{ascending:true}).order('event_id',{ascending:true}).range(offset,offset+499);
+        if(error)throw error;
+        for(const row of data){if(row.word&&row.attempt&&row.event_id===await eventId(row.word,row.attempt))pulled.push(row);}
+        if(data.length<500)break;
+        if(offset>=100000)throw Error('Journal too large for this preview');
       }
-      if (added) rebuildReview();
-      persist(); render();
-      applying = false;
-      localStorage.setItem(ownerKey, user.id);
-      message = 'Synced ✓ · ' + added + ' events received · ' + new Date().toLocaleTimeString();
-      renderPanel();
-    } catch (error) {
-      message = 'Sync error: ' + (error.message || error);
-      throw error;
-    } finally {
-      applying = false; busy = false; renderPanel();
+      if((await api.auth.getUser()).data.user?.id!==owner)throw Error('Account changed during sync');
+      remote=pulled;message='Synced · '+remote.length+' distinct attempts';
+    }catch(error){message='Sync error: '+(error.message||error);}
+    finally{busy=false;panel();}
+  }
+  function assessment(events){
+    const sorted=events.filter(e=>!e.attempt.assisted).sort((a,b)=>Date.parse(a.attempt.at)-Date.parse(b.attempt.at));
+    let status='learning',wrong=0,run=[];
+    for(const e of sorted){
+      const at=Date.parse(e.attempt.at);
+      if(!e.attempt.correct){wrong++;status=wrong>=2?'notMemorized':'learning';run=[];continue;}
+      wrong=0;if(status==='memorized')continue;
+      status='learning';run=run.filter(d=>at-d<14*86400000);run.push(at);
+      for(const start of run){
+        let first=0,second=0;
+        for(const d of run){if(d<start)continue;if(d-start<7*86400000)first++;else if(d-start<14*86400000)second++;}
+        if(first>=2&&second>=2){status='memorized';run=[];break;}
+      }
     }
+    return status;
   }
-
-  function scheduleSync() {
-    if (!api || !user || applying) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => { syncNow().catch(() => {}); }, 3000);
+  const skill=mode=>({standard:'Quiz',quiz:'Quiz','quiz-touch':'Quiz',writing:'Writing','fill-word':'Writing',copy:'Writing',speaking:'Speaking','speaking-quiz':'Speaking','speaking-fill':'Speaking',listening:'Listening',mnemonic:'Mnemonic',recall:'Recall','memory-recall':'Recall'}[mode]||'Other');
+  function grouped(){
+    const pair=code(state.src)+'_'+code(state.dst),map=new Map();
+    for(const e of remote.filter(e=>e.word.languagePairKey===pair)){
+      const k=keyFor(e.word);
+      if(!map.has(k))map.set(k,{word:e.word,events:[]});
+      map.get(k).events.push(e);
+    }
+    return [...map.values()];
   }
-
-  function renderPanel() {
+  function profile(){
+    const groups=grouped(),events=groups.flatMap(g=>g.events),counts={memorized:0,learning:0,notMemorized:0};
+    for(const g of groups)counts[assessment(g.events)]++;
+    let out='<p class="small"><strong>Shared 2+2 journal · '+escape(code(state.src))+' → '+escape(code(state.dst))+'</strong></p>'+
+      '<p class="small">Memorized '+counts.memorized+' · Learning '+counts.learning+' · Not memorized '+counts.notMemorized+'</p>';
+    for(const s of ['Quiz','Writing','Speaking','Listening','Mnemonic','Recall']){
+      const rows=events.filter(e=>skill(e.attempt.mode)===s&&!e.attempt.assisted);
+      const correct=rows.filter(e=>e.attempt.correct).length;
+      out+='<p class="small">'+s+' · '+(rows.length?Math.round(correct/rows.length*100)+'% ('+correct+'/'+rows.length+')':'No scored attempts')+'</p>';
+    }
+    if(!chosen&&groups.length)out+='<button type="button" class="secondary" data-ww-review="1">Recall a synced item</button>';
+    if(chosen){
+      out+='<div class="card"><strong>'+escape(chosen.sourceWord)+'</strong>'+
+        (revealed?'<p>'+escape(chosen.targetWord)+'</p><div class="row"><button type="button" data-ww-answer="1">Remembered</button><button type="button" data-ww-answer="0">Forgot</button></div>':
+        '<p class="small">Try to recall the translation before revealing.</p><button type="button" data-ww-reveal="1">Reveal</button>')+'</div>';
+    }
+    return out;
+  }
+  function panel(){
     document.getElementById('quizlab-sync-panel')?.remove();
-    if (state.tab !== 'settings') return;
-    const wrapper = document.createElement('section');
-    wrapper.id = 'quizlab-sync-panel'; wrapper.className = 'card flat';
-    wrapper.innerHTML = '<div class="section" style="margin-top:0">Cloud progress</div>' +
-      '<p class="small">Answers, 3·2·1 reviews, writing and pattern history sync across devices; offline work stays on this device.</p>' +
-      (user ? '<p class="small">Connected: ' + String(user.email || user.id).replace(/[&<>"\']/g, '') + '</p>' +
-        '<div class="row"><button class="secondary" data-sync-now="1" type="button" ' + (busy ? 'disabled' : '') + '>Sync now</button>' +
-        '<button class="ghost" data-cloud-out="1" type="button">Sign out</button></div>'
-      : api ? '<form id="quizlab-cloud-auth"><input class="field" type="email" name="email" autocomplete="email" placeholder="Email" required>' +
-        '<input class="field" type="password" name="password" autocomplete="current-password" placeholder="Password" required style="margin-top:8px">' +
-        '<div class="row" style="margin-top:8px"><button class="secondary" type="submit" name="action" value="signin">Sign in</button>' +
-        '<button class="ghost" type="submit" name="action" value="signup">Create account</button></div></form>' : '') +
-      '<p class="small" role="status">' + String(message).replace(/[&<>]/g, '') + '</p>';
+    if(!['settings','stats'].includes(state.tab))return;
+    const wrapper=document.createElement('section');wrapper.id='quizlab-sync-panel';wrapper.className='card flat';
+    wrapper.innerHTML='<div class="section" style="margin-top:0">Cloud learning progress</div>'+
+      '<p class="small">Sync real answers with the Android app. Shared 2+2 mastery is separate from the legacy web 3·2·1 review. Upload only when you choose Sync.</p>'+
+      (user?'<p class="small">Connected: '+escape(user.email||'Account')+'</p><div class="row">'+
+        '<button type="button" class="secondary" data-ww-sync="1" '+(busy?'disabled':'')+'>Sync now</button><button type="button" class="ghost" data-ww-out="1" '+(busy?'disabled':'')+'>Sign out</button></div>'+profile():
+        api?'<form id="ww-cloud-auth"><input class="field" type="email" name="email" autocomplete="email" placeholder="Email" required><input class="field" type="password" name="password" autocomplete="current-password" placeholder="Password" required style="margin-top:8px"><div class="row"><button class="secondary" type="submit" name="action" value="signin">Sign in</button><button class="ghost" type="submit" name="action" value="signup">Create account</button></div></form>':'')+
+      '<p class="small" role="status">'+escape(message)+'</p>';
     document.getElementById('view').prepend(wrapper);
   }
-
-  document.getElementById('view').addEventListener('submit', async event => {
-    if (event.target.id !== 'quizlab-cloud-auth') return;
-    event.preventDefault();
-    const form = event.target;
-    const email = form.elements.namedItem('email').value;
-    const password = form.elements.namedItem('password').value;
-    const action = event.submitter?.value || 'signin';
-    try {
-      const result = action === 'signup' ? await api.auth.signUp({email, password})
-        : await api.auth.signInWithPassword({email, password});
-      if (result.error) throw result.error;
-      user = result.data.user && result.data.session ? result.data.user : null;
-      message = user ? 'Signed in. Starting sync…' : 'Check email confirmation, then sign in.';
-      renderPanel();
-      if (user) await syncNow();
-    } catch (error) { message = 'Authentication error: ' + (error.message || error); renderPanel(); }
+  const view=document.getElementById('view');
+  view.addEventListener('submit',async e=>{
+    if(e.target.id!=='ww-cloud-auth')return;e.preventDefault();
+    const form=e.target,email=form.elements.namedItem('email').value,password=form.elements.namedItem('password').value;
+    try{
+      const result=e.submitter?.value==='signup'?await api.auth.signUp({email,password}):await api.auth.signInWithPassword({email,password});
+      if(result.error)throw result.error;
+      user=result.data.session?result.data.user:null;
+      message=user?'Signed in. Press Sync to share local history.':'Confirm your email, then sign in.';
+    }catch(error){message='Authentication error: '+(error.message||error);}
+    panel();
   });
-  document.getElementById('view').addEventListener('click', async event => {
-    if (event.target.closest('[data-sync-now]')) {
-      syncNow().catch(() => {});
-    } else if (event.target.closest('[data-cloud-out]')) {
-      await api.auth.signOut(); user = null; message = 'Signed out; local progress is preserved.'; renderPanel();
+  view.addEventListener('click',async e=>{
+    if(e.target.closest('[data-ww-sync]')){
+      if(!confirm('Upload local dated answer history and merge it into this private account?'))return;
+      await syncNow();
+    }else if(e.target.closest('[data-ww-out]')){
+      await api.auth.signOut();user=null;remote=[];chosen=null;revealed=false;message='Signed out; local data retained.';panel();
+    }else if(e.target.closest('[data-ww-review]')){
+      const groups=grouped().sort((a,b)=>Number(assessment(a.events)==='memorized')-Number(assessment(b.events)==='memorized'));
+      const row=groups[0];if(row){chosen=row.word;revealed=false;panel();}
+    }else if(e.target.closest('[data-ww-reveal]')){revealed=true;panel();}
+    else if(e.target.closest('[data-ww-answer]')&&chosen&&revealed){
+      const a={at:new Date().toISOString(),correct:e.target.closest('[data-ww-answer]').dataset.wwAnswer==='1',mode:'memory-recall',topic:chosen.topic,subtopic:chosen.subtopic||'',assisted:false};
+      state.cloudRecallAttempts.push({word:chosen,attempt:a});persist();chosen=null;revealed=false;message='Recall recorded locally. Press Sync now to share it.';panel();
     }
   });
-  window.addEventListener('quizlab:rendered', renderPanel);
-  window.addEventListener('quizlab:changed', scheduleSync);
-  if (api) {
-    api.auth.onAuthStateChange((event, session) => {
-      user = session?.user || null;
-      renderPanel();
-      if (user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) scheduleSync();
-    });
-  }
-  renderPanel();
+  window.addEventListener('quizlab:rendered',panel);
+  if(api)api.auth.onAuthStateChange((_event,session)=>{const next=session?.user||null;if(next?.id!==user?.id){remote=[];chosen=null;revealed=false;}user=next;panel();});
+  panel();
 })();
-
