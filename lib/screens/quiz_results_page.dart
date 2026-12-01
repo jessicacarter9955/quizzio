@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/social_studio_page.dart';
 import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/models/audio_playlist.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ class QuizResultsPage extends StatelessWidget {
               if(playlist!=null)...[
                 const SizedBox(height:16),
                 FilledButton.icon(onPressed:()=>openAudioPlaylist(context,playlist!.words,saved:playlist),icon:const Icon(Icons.headphones),label:const Text('Listen to correct answers')),
+                OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SocialStudioPage(seedWords:playlist!.words))),icon:const Icon(Icons.campaign_outlined),label:const Text('Create social content')),
               ],
               const SizedBox(height: 20),
               Row(

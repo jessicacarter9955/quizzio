@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/social_studio_page.dart';
 import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
@@ -472,6 +473,7 @@ class _PatternScreenState extends State<PatternScreen> {
               ],
             ]),
             OutlinedButton.icon(onPressed:selected.isEmpty?null:()=>openAudioPlaylist(context,selected,name:'Patterns · '+_mode.name),icon:const Icon(Icons.headphones),label:const Text('Listen to selected patterns')),
+            TextButton.icon(onPressed:selected.isEmpty?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>SocialStudioPage(seedWords:selected))),icon:const Icon(Icons.campaign_outlined),label:const Text('Create social content')),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: FilledButton.icon(
