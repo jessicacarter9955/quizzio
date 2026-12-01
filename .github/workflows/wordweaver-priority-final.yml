@@ -30,7 +30,7 @@ jobs:
       - name: Build original and published web vocabulary
         run: |
           python3 tools/build_quizlab_corpus.py
-          python3 -m unittest discover -s tools -p 'test_build*.py'
+          python3 -m unittest discover -s tools -p 'test_quizlab_corpus.py'
           node tools/import_web_corpus.cjs
       - uses: actions/download-artifact@v4
         with:
