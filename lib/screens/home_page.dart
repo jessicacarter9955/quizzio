@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/screens/memory_dashboard_page.dart';
 import 'package:wordweaver/screens/memory_skill_review_page.dart';
 import 'package:wordweaver/models/memory_record.dart';
@@ -128,6 +129,7 @@ class _HomePageState extends State<HomePage> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MemoryPage())),
                 )),
+                Card(elevation:0,child:ListTile(leading:const Icon(Icons.queue_music),title:const Text('Playlists'),subtitle:const Text('Listen to words, phrases and completed quizzes'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AudioPlaylistPage())))),
                 const MemoryDashboardPreview(),
                 const SizedBox(height: 8),
                 Row(children: [

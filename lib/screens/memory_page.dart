@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/screens/memory_dashboard_page.dart';
 import 'package:wordweaver/screens/memory_skill_review_page.dart';
@@ -181,6 +182,7 @@ class _MemoryPageState extends State<MemoryPage> {
               trailing:const Icon(Icons.chevron_right),
             ));
           })),
+          OutlinedButton.icon(onPressed:visible.isEmpty?null:()=>openAudioPlaylist(context,visible.map((r)=>r.word),name:'Memory Recall · filtered'),icon:const Icon(Icons.headphones),label:const Text('Listen to selection')),
           FilledButton(onPressed:visible.isEmpty?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>MemorySkillReviewPage(words:visible.map((r)=>r.word).toList(),initialSkill:_skill??MemorySkill.recall))),
             child:Text('Practice ('+visible.length.toString()+')')),
         ])));

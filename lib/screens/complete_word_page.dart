@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/playlist_service.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -373,6 +374,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
       incorrectAnswers: incorrectAnswers,
       timeTaken: stopwatch.elapsed.inSeconds,
     );
+    final playlist=await PlaylistService().archiveQuiz('Writing · '+widget.languagePair.key,questions!.map((q)=>q.word));
     await _quizService.saveQuizResult(result);
     await userService.updateWordsLearned(correctAnswers);
     await _statsService.recordQuizEnd(
@@ -382,7 +384,7 @@ class _CompleteWordPageState extends State<CompleteWordPage> {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => QuizResultsPage(result: result)),
+      MaterialPageRoute(builder: (_) => QuizResultsPage(result: result,playlist:playlist)),
     );
   }
 

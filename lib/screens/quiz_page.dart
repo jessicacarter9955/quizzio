@@ -1,3 +1,4 @@
+import 'package:wordweaver/services/playlist_service.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
@@ -284,6 +285,7 @@ class _QuizPageState extends State<QuizPage> {
         timeTaken: stopwatch.elapsed.inSeconds,
       );
 
+      final playlist=await PlaylistService().archiveQuiz('Quiz · '+widget.languagePair.key,questions!.map((q)=>q.word));
       await _quizService.saveQuizResult(result);
       await userService.updateWordsLearned(correctAnswers);
       await userService.recordQuizResults(
@@ -299,7 +301,7 @@ class _QuizPageState extends State<QuizPage> {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => QuizResultsPage(result: result)),
+        MaterialPageRoute(builder: (_) => QuizResultsPage(result: result,playlist:playlist)),
       );
     }
   }

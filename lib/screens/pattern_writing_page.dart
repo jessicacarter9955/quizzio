@@ -1,3 +1,5 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
+import 'package:wordweaver/services/playlist_service.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -83,6 +85,7 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
         totalQuestionsInQuiz: _correct + _wrong,
         duration: _stopwatch.elapsed,
       );
+      await PlaylistService().archiveQuiz('Pattern writing · '+widget.pairKey,widget.words);
       await QuizService().saveQuizResult(QuizService().createResult(
         languagePairKey: widget.pairKey,
         topics: widget.words.map((w) => w.topic).toSet().toList(),
@@ -109,6 +112,7 @@ class _PatternWritingPageState extends State<PatternWritingPage> {
             const SizedBox(height: 10),
             Text('$_correct correct · $_wrong to review'),
             const SizedBox(height: 24),
+            OutlinedButton.icon(onPressed:()=>openAudioPlaylist(context,widget.words,name:'Pattern writing · '+widget.pairKey),icon:const Icon(Icons.headphones),label:const Text('Listen to correct answers')),
             FilledButton(onPressed: () => Navigator.pop(context),
               child: const Text('Back to Patterns')),
           ]),

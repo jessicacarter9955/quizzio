@@ -1,3 +1,5 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
+import 'package:wordweaver/services/playlist_service.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'package:wordweaver/screens/widgets/word_rating_chips.dart';
@@ -36,6 +38,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
   bool _sessionClosed = false;
   final Stopwatch _stopwatch = Stopwatch()..start();
   final Set<String> _practiceReviewed = {};
+  final _reviewedWords=<VocabularyWord>[];
 
   @override
   void initState() {
@@ -61,6 +64,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
     if (_busy) return;
     _busy = true;
     await _progress.record(word, remembered, rating: rating);
+    _reviewedWords.add(word);
     if (widget.forcePractice) _practiceReviewed.add(_key(word));
     if (remembered) { _correct++; } else { _wrong++; }
     await StatsService().recordAnswer(
@@ -77,6 +81,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
         totalQuestionsInQuiz: _correct + _wrong,
         duration: _stopwatch.elapsed,
       );
+      await PlaylistService().archiveQuiz('Mnemonic · '+widget.pairKey,_reviewedWords);
       await QuizService().saveQuizResult(QuizService().createResult(
         languagePairKey: widget.pairKey,
         topics: widget.words.map((w) => w.topic).toSet().toList(),
@@ -130,6 +135,7 @@ class _PatternMnemonicPageState extends State<PatternMnemonicPage> {
                   ? 'You reviewed all the selected difficult words.'
                   : 'The next 3·2·1 stage becomes available on its review date.',
                 textAlign: TextAlign.center),
+              if(_reviewedWords.isNotEmpty)OutlinedButton.icon(onPressed:()=>openAudioPlaylist(context,_reviewedWords,name:'Mnemonic · '+widget.pairKey),icon:const Icon(Icons.headphones),label:const Text('Listen to correct answers')),
               const Spacer(),
             ] else ...[
               Text('${_index + 1}/${pending.length} · ${stage + 1}/3 · $hits recalled',

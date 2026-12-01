@@ -1,3 +1,5 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
+import 'package:wordweaver/services/playlist_service.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -24,6 +26,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
   final _tts=FlutterTts();
   final _watch=Stopwatch()..start();
   int _index=0,_correct=0;
+  final _reviewedWords=<VocabularyWord>[];
   bool _revealed=false,_busy=false,_listening=false,_played=false,_ready=false;
   bool? _result;
   String _given='';
@@ -101,6 +104,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
     final word=_word;
     try{
       await WordMistakeService().recordAnswer(word:word,isCorrect:correct,mode:_mode);
+      _reviewedWords.add(word);
       await StatsService().recordAnswer(isCorrect:correct,topicId:word.topic,languagePairKey:word.languagePairKey);
       await MnemonicProgressService().record(word,correct);
       if(!mounted)return;
@@ -112,6 +116,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
     if(_index+1==widget.words.length){
       _watch.stop();
       await StatsService().recordQuizEnd(totalQuestionsInQuiz:widget.words.length,duration:_watch.elapsed);
+      await PlaylistService().archiveQuiz(_skill.label+' review',_reviewedWords);
     }
     if(mounted)setState((){_index++;_prepare();});
   }
@@ -124,6 +129,7 @@ class _MemorySkillReviewPageState extends State<MemorySkillReviewPage> {
         const Icon(Icons.check_circle_outline,size:48),const SizedBox(height:12),
         Text('Review complete',style:Theme.of(context).textTheme.titleLarge),
         Text(_correct.toString()+' / '+widget.words.length.toString()+' correct'),
+        if(_reviewedWords.isNotEmpty)OutlinedButton.icon(onPressed:()=>openAudioPlaylist(context,_reviewedWords,name:_skill.label+' review'),icon:const Icon(Icons.headphones),label:const Text('Listen to correct answers')),
         const SizedBox(height:16),FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Done')),
       ])):
       ListView(children:[

@@ -1,10 +1,13 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
+import 'package:wordweaver/models/audio_playlist.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/quiz_result.dart';
 
 class QuizResultsPage extends StatelessWidget {
   final QuizResult result;
 
-  const QuizResultsPage({super.key, required this.result});
+  final AudioPlaylist? playlist;
+  const QuizResultsPage({super.key, required this.result,this.playlist});
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +62,11 @@ class QuizResultsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              if(playlist!=null)...[
+                const SizedBox(height:16),
+                FilledButton.icon(onPressed:()=>openAudioPlaylist(context,playlist!.words,saved:playlist),icon:const Icon(Icons.headphones),label:const Text('Listen to correct answers')),
+              ],
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Expanded(

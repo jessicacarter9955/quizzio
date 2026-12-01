@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:wordweaver/services/mnemonic_progress_service.dart';
 import 'dart:math';
@@ -470,6 +471,7 @@ class _PatternScreenState extends State<PatternScreen> {
                 )),
               ],
             ]),
+            OutlinedButton.icon(onPressed:selected.isEmpty?null:()=>openAudioPlaylist(context,selected,name:'Patterns · '+_mode.name),icon:const Icon(Icons.headphones),label:const Text('Listen to selected patterns')),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: FilledButton.icon(

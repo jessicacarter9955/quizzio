@@ -1,3 +1,4 @@
+import 'package:wordweaver/screens/audio_playlist_page.dart';
 import 'package:wordweaver/services/script_display.dart';
 import 'package:flutter/material.dart';
 import 'package:wordweaver/models/language.dart';
@@ -219,6 +220,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       WordRatingChips(word: e.original),
                     ])));
                 })),
+              OutlinedButton.icon(onPressed:entries.isEmpty?null:()=>openAudioPlaylist(context,entries.map((e)=>e.display),name:widget.phrases?'Phrases':'Saved words'),icon:const Icon(Icons.headphones),label:const Text('Listen to selection')),
               FilledButton(onPressed: entries.isEmpty ? null : () => _study(entries, pair), child: Text('Study (${entries.length})')),
             ])));
         }));
