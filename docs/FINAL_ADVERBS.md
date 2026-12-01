@@ -1,0 +1,2 @@
+# Final adverbs
+NIKL learner dictionary (CC BY-SA 2.0 KR), pinned XML snapshot. Sense-specific equivalent forms only; no examples or media. Missing IT/DE/PT candidates require at least three matching language equivalents, unique target and provenance. Automatic Arabic vocalization from exact published Arabic strings (Ichkil 1.1.0, deterministic written transliteration), marked unreviewed. Entire existing corpus is immutable and hash-checked. No padding or generated translation claims. Gate measures quantitative coverage, not native-speaker review.

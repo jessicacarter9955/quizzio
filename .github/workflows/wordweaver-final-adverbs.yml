@@ -1,0 +1,48 @@
+name: WordWeaver final Korean and Arabic adverbs
+on:
+  push:
+    branches: [feat/wordweaver-final-adverbs]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Adverb-Sprint
+          run-id: 46651905523
+          github-token: ${{ github.token }}
+          path: .
+      - name: Dependencies
+        run: |
+          python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 ichkil==1.1.0
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+      - name: Recover remaining adverbs
+        run: |
+          PYTHONPATH=tools python -m unittest discover -s tools -p 'test_final_adverbs.py'
+          python tools/final_adverbs.py
+      - name: Preserve audit and corpus
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Final-Adverbs
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Quantitative certification gate
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('dist/priority-final-coverage.json'))
+          if not r['quantitative_gate']:raise SystemExit('Incomplete quantitative coverage; saved artifact is a draft.')
+          PY
