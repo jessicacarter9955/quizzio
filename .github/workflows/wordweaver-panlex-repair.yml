@@ -1,0 +1,69 @@
+name: WordWeaver partitioned PanLex recovery
+on:
+  push:
+    branches: [feat/wordweaver-panlex-repair]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wordweaver-panlex-repair
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reuse verified baseline corpus (no repeat downloads)
+        uses: actions/download-artifact@v4
+        with:
+          name: WordWeaver-Recovery-Corpus
+          run-id: 46643571090
+          github-token: ${{ github.token }}
+          path: .
+      - name: Install recovery dependencies and validate invariants
+        run: |
+          test -s assets/data/quizlab_terms.json
+          python -m pip install pypinyin pykakasi wordfreq==3.1.1 nltk==3.9.2 duckdb==1.4.4
+          command -v uconv || (sudo apt-get update && sudo apt-get install -y icu-devtools)
+          PYTHONPATH=tools python -m unittest discover -s tools -p 'test_coverage_recovery.py'
+          python - <<'PY'
+          import duckdb,tempfile,pathlib
+          with tempfile.TemporaryDirectory() as d:
+              c=duckdb.connect()
+              c.execute("SET threads=1")
+              c.execute("SET preserve_insertion_order=false")
+              c.execute("SET temp_directory=?",[str(pathlib.Path(d)/'spill')])
+              c.execute("CREATE TABLE forms AS SELECT * FROM (VALUES (1,'en','one'),(1,'it','uno'),(2,'en','two'),(2,'it','due')) AS t(meaning,lang,txt)")
+              p=pathlib.Path(d)/'partitions'
+              c.execute("COPY (SELECT *,meaning%128 bucket FROM forms) TO ? (FORMAT PARQUET, PARTITION_BY (bucket))",[str(p)])
+              for f in p.glob('bucket=*/*.parquet'):
+                  rows=c.execute("SELECT meaning,list(lang ORDER BY lang),list(txt ORDER BY lang) FROM read_parquet(?,hive_partitioning=false) GROUP BY meaning HAVING count(*)>=2",[[str(f)]]).fetchall()
+                  assert len(rows)==1 and rows[0][1]==['en','it'],rows
+              print('Partition aggregation smoke test passed')
+          PY
+      - name: Recover dictionary meanings with bounded memory
+        env:
+          RECOVERY_STAGES: panlex
+        run: python tools/coverage_recovery.py
+      - name: Save corpus and evidence even if target remains incomplete
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WordWeaver-Partitioned-PanLex
+          path: |
+            assets/data/quizlab_terms.json
+            assets/data/*attribution.txt
+            dist/*.json
+          retention-days: 30
+      - name: Check strict certification gate
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open('dist/recovery-coverage.json'))
+          if not r['full_gate']:raise SystemExit('Partial coverage; inspect saved evidence')
+          PY

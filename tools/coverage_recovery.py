@@ -12,7 +12,7 @@ TATOEBA='https://downloads.tatoeba.org/exports/'
 # Exact standards only. Norwegian Bokmal is nob, Montenegrin cnr, etc.
 # Tatoeba identifies Mandarin as cmn and Standard Arabic as ara in its export.
 SENTENCE_ISO={**ISO,'ar':'ara'}
-MAX_NEW_WORD_ROWS=35000
+MAX_NEW_WORD_ROWS=60000
 MAX_NEW_SENTENCE_ROWS=15000
 
 class Deficits:
@@ -45,7 +45,9 @@ def lexical(terms,codes,folder,errors):
     import duckdb
     db=duckdb.connect(str(folder/'panlex.duckdb'))
     db.execute("SET memory_limit='2GB'")
-    db.execute("SET threads=4")
+    db.execute("SET threads=1")
+    db.execute("SET preserve_insertion_order=false")
+    db.execute("SET temp_directory=?",[str(folder/'spill')])
     db.execute("CREATE TABLE forms(meaning BIGINT,lang VARCHAR,txt VARCHAR)")
     # Each file is released per exact ISO code. Keep only the generic variety
     # rather than silently teaching dialects or historical variants.
@@ -60,7 +62,7 @@ def lexical(terms,codes,folder,errors):
     with urllib.request.urlopen(meta,timeout=60) as r:
         available={x['rfilename'] for x in json.load(r)['siblings']}
     jobs=[]
-    for a,b in ISO.items():
+    for a,b in {**ISO,'et':'ekk'}.items():
         if a not in codes:continue
         if 'data/'+b+'.tsv' in available:jobs.append((a,b))
         else:errors['panlex:'+a]='No file for exact ISO standard '+b
@@ -84,26 +86,55 @@ def lexical(terms,codes,folder,errors):
                 print('PanLex',lang,db.execute('SELECT count(*) FROM forms WHERE lang=?',[lang]).fetchone()[0],flush=True)
             except Exception as e:errors['panlex:'+lang]=str(e)
             finally:path.unlink(missing_ok=True)
-    # Prefer broad direct meanings, then process remaining pairwise meanings.
-    # No English pivot or transitive graph expansion.
-    db.execute("""CREATE TABLE candidates AS
-        SELECT meaning,list(lang ORDER BY lang) langs,list(txt ORDER BY lang) texts,count(*) n
-        FROM forms GROUP BY meaning HAVING count(*)>=2""")
+    # Partition by meaning ID before constructing lists. DuckDB's global list
+    # aggregate can exhaust RAM even with a disk-backed database.
+    # Each complete meaning stays in exactly one partition.
+    partition=folder/'partitions'
+    db.execute("COPY (SELECT *, meaning % 128 AS bucket FROM forms) TO ? (FORMAT PARQUET, PARTITION_BY (bucket))",[str(partition)])
     d=Deficits(terms,codes,'word',GOAL['word']);out=[]
-    cur=db.execute('SELECT meaning,langs,texts FROM candidates ORDER BY n DESC,meaning')
-    while batch:=cur.fetchmany(2000):
-        for mid,langs,texts in batch:
-            t={a:b for a,b in zip(langs,texts) if valid_word(b)}
-            if len(t)<2:continue
-            row={'id':'panlex:'+str(mid),'kind':'word','category':'Core Vocabulary','subtopic':'PanLex dictionary',
-                 'translations':t,'source':'PanLex 2024-03-01','license':'CC0 1.0','meaning_id':mid}
-            # Precheck native coverage first; Latin variants are derived only
-            # from an attested native form, never from another language.
-            if not any(d.improvements(row)) and not any(a in t for a in ('ru','zh','ja','ko')):continue
-            add_roman(row)
-            if d.add(row):out.append(row)
-            if len(out)>=MAX_NEW_WORD_ROWS:break
-        if len(out)>=MAX_NEW_WORD_ROWS:break
+    files=sorted(partition.glob('bucket=*/*.parquet'))
+    if not files:raise ValueError('No PanLex partitions produced')
+    buckets=collections.defaultdict(list)
+    for p in files:buckets[p.parent.name].append(str(p))
+    checkpoint=folder/'panlex-progress.jsonl'
+    with checkpoint.open('w',encoding='utf-8') as journal:
+        # Scan broad concepts first across *all* buckets, then rarer ones.
+        # Each query aggregates a bounded fraction of the source.
+        for minimum,maximum in [(12,1000),(5,11),(2,4)]:
+            for bucket,paths in sorted(buckets.items()):
+                try:
+                    cur=db.execute("""SELECT meaning,list(lang ORDER BY lang),list(txt ORDER BY lang),count(*) n
+                      FROM read_parquet(?, hive_partitioning=false)
+                      GROUP BY meaning HAVING count(*) BETWEEN ? AND ?
+                      ORDER BY n DESC,meaning""",[paths,minimum,maximum])
+                    while batch:=cur.fetchmany(512):
+                        for mid,langs,texts,n in batch:
+                            t={a:b for a,b in zip(langs,texts) if valid_word(b)}
+                            if len(t)<2:continue
+                            row={'id':'panlex:'+str(mid),'kind':'word','category':'Core Vocabulary','subtopic':'PanLex dictionary',
+                                 'translations':t,'source':'PanLex 2024-03-01','license':'CC0 1.0','meaning_id':mid}
+                            # Romanize only if a remaining relevant direction
+                            # can benefit, including native-script-to-Latin pairs.
+                            if not any(d.improvements(row)):
+                                relevant=False
+                                for native in ('ru','zh','ja','ko'):
+                                    lat=native+'-latn'
+                                    if native in t and any(d.counts[lat,x]<d.goal or d.counts[x,lat]<d.goal for x in t):
+                                        relevant=True;break
+                                if not relevant:continue
+                            add_roman(row)
+                            if d.add(row):
+                                out.append(row)
+                                journal.write(json.dumps(row,ensure_ascii=False)+'\n')
+                            if len(out)>=MAX_NEW_WORD_ROWS:break
+                        if len(out)>=MAX_NEW_WORD_ROWS:break
+                    journal.flush()
+                except Exception as e:
+                    errors['panlex-partition:'+str(minimum)+':'+bucket]=str(e)
+                    print('PanLex partition failed',bucket,repr(e),flush=True)
+                if len(out)>=MAX_NEW_WORD_ROWS:break
+            print('PANLEX TIER',minimum,maximum,'rows',len(out),'gaps',len(d.missing()),flush=True)
+            if len(out)>=MAX_NEW_WORD_ROWS or not d.missing():break
     db.close()
     print('PANLEX RECOVERY',len(out),'remaining directed gaps',len(d.missing()),flush=True)
     return out
@@ -199,10 +230,14 @@ def audit(terms,codes,errors,baseline):
 def main():
     data=json.loads(ASSET.read_text(encoding='utf-8'));terms=data['terms'];codes=supported();errors={}
     baseline=matrix([r for r in terms if not r['category'].startswith('Grammar | ')],codes)
+    import os
     with tempfile.TemporaryDirectory() as tmp:
         folder=pathlib.Path(tmp)
         from modern_wiktionary import recover
-        for name,fn in [('modern_wiktionary',lambda t,c,f,e:recover(t,c,f,e,Deficits)),('panlex',lexical),('tatoeba',sentence_recovery)]:
+        stages=[('modern_wiktionary',lambda t,c,f,e:recover(t,c,f,e,Deficits)),('panlex',lexical),('tatoeba',sentence_recovery)]
+        selected=set(os.environ.get('RECOVERY_STAGES','modern_wiktionary,panlex,tatoeba').split(','))
+        for name,fn in stages:
+            if name not in selected:continue
             work=folder/name;work.mkdir()
             try:terms.extend(fn(terms,codes,work,errors))
             except Exception as e:errors[name]=repr(e);print(name,'failed',repr(e),flush=True)
