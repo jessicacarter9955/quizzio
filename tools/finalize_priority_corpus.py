@@ -106,7 +106,7 @@ def restore_japanese(rows,original_ids):
         if not t.get('ja') or t.get('ja-latn'):continue
         # Dictionary compound 日本語 has conventional reading nihongo;
         # morphological segmentation can otherwise misread it as nippon go.
-        text=t['ja'].replace('日本語','にほんご');parts=[]
+        text=t['ja'].replace('日本語','にほんご').replace('・',' ').replace('･',' ');parts=[]
         for token in tagger(text):
             v=token.surface
             if re.search(r'[\u3040-\u30ff\u3400-\u9fff]',v):
@@ -116,7 +116,7 @@ def restore_japanese(rows,original_ids):
                 elif v=='を' and getattr(token.feature,'pos1','')=='助詞':v='o'
                 else:v=' '.join(x['hepburn'] for x in kk.convert(kana if kana and kana!='*' else v))
             parts.append(v)
-        v=' '.join(parts).strip()
+        v=' '.join(parts).replace('・',' ').replace('･',' ').strip()
         if v and not re.search(r'[\u3040-\u30ff\u3400-\u9fff]',v):
             t['ja-latn']=v;r['ja_latin_reading_source']='UniDic-lite + pykakasi; automatic, not native-reviewed';n+=1
     print('JAPANESE RECOVERY',n,flush=True)
