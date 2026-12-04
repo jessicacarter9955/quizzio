@@ -143,12 +143,21 @@ if role=='host':
  tap('Create challenge & generate link',True)
  snap('host-created')
  tap('Invite classmates',True)
- tap('View link',True)
- match=re.search(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',evidence())
- assert match,'Real generated HTTPS invitation not visible'
+ # The compact invitation UI hides the URL. Read the actual shared payload
+ # from Android's system chooser instead of tapping an expandable text row.
+ tap('Share group link',True,True)
+ match=None
+ for _ in range(8):
+  match=re.search(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',evidence())
+  if match:break
+  time.sleep(1)
+ assert match,'Native share chooser did not expose a generated HTTPS group invitation'
  link=match.group(0)
+ snap('host-native-invitation')
  (out/'handoff.json').write_text(json.dumps({'link':link}))
- tap('Copy invitation link',True)
+ adb('shell','input','keyevent','4');time.sleep(1)
+ find('Invite classmates',True)
+ tap('Copy invitation link',True,True)
  snap('host-link-copied')
  tap('Challenge overview',True)
  answers(['Femur','Sagittal','Pectoral girdle'])
