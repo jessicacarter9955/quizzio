@@ -6,7 +6,7 @@ from PIL import Image
 import os
 p=Path('qa-output')
 files=sorted(p.glob('*.png'))
-expected=27
+expected=29
 assert files,'Missing real captures'
 c=canvas.Canvas(str(p/'RadQuiz-visual-QA.pdf'),pagesize=A4)
 w,h=A4

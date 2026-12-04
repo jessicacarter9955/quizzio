@@ -81,7 +81,7 @@ void main(){
  await tap(find.text('Create question'));await shot('23-question-editor');
  for(int i=0;i<5;i++){final f=find.byKey(ValueKey('editor-field-$i'));if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,100,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.enterText(f,['Test question','One','Two','Three','Four'][i]);await tester.pumpAndSettle();}
  await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
- await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');await tap(find.byTooltip("Let's Play"));await tap(find.text('Competitive'));await tap(find.text('Online challenge'));expect(find.text('Sign in with a real account to play online.'),findsOneWidget);await shot('27-online-sign-in');
+ await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');await tap(find.byTooltip("Let's Play"));await tap(find.text('Competitive'));await tap(find.text('Online challenge'));expect(find.text('Continue with Apple'),findsOneWidget);await shot('27-online-sign-in');await tap(find.text('or sign in with email'));expect(find.text('Sign in with a real account to play online.'),findsOneWidget);await shot('28-email-sign-in');await tap(find.text('Create account'));expect(find.text('Create your account'),findsOneWidget);await shot('29-create-account');
  final prefs=await SharedPreferences.getInstance();
  expect(jsonDecode(prefs.getString('rad.bookmarks')!),hasLength(1));
  expect(jsonDecode(prefs.getString('rad.scores')!),hasLength(3));
