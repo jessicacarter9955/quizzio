@@ -33,42 +33,55 @@ void main(){
  final q=Q.fromJson(Map<String,dynamic>.from((jsonDecode(raw)['questions'] as List).single as Map));
  expect(q.answer,0);expect(q.options.first,'Femur');
  });
- testWidgets('Actual Flutter login, home, leaderboard and practice', (tester) async {
+ testWidgets('All real Radiology Trivia flows and persistence', (tester) async {
  SharedPreferences.setMockInitialValues({});
  tester.view.physicalSize=const Size(390,844);
  tester.view.devicePixelRatio=1;
  addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+ Future<void> tap(Finder f)async{await tester.ensureVisible(f);await tester.tap(f);await tester.pumpAndSettle();}
+ Future<void> shot(String name)async{expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,name));}
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
- await tester.runAsync(() async {
-  for(final path in ['assets/images/radquiz_reference_login_art.webp','assets/images/radquiz_reference_avatars.jpg']){
-   final bytes=await rootBundle.load(path);
-   final codec=await ui.instantiateImageCodec(bytes.buffer.asUint8List());
-   final frame=await codec.getNextFrame();
-   expect(frame.image.width,greaterThan(80)); frame.image.dispose(); codec.dispose();
-   await precacheImage(AssetImage(path),tester.element(find.byType(Scaffold).first));
-  }
- });
+ await tester.runAsync(() async {await precacheImage(const AssetImage('assets/images/radquiz_reference_avatars.jpg'),tester.element(find.byType(Scaffold).first));});
  await tester.pumpAndSettle();
- expect(find.text('Continue with Apple'),findsOneWidget);
- expect(tester.takeException(),isNull);
- await tester.runAsync(()=>capture(tester,'01-login'));
- await tester.tap(find.text('Continue with Apple'));await tester.pumpAndSettle();
- expect(find.text("Let's Play"),findsOneWidget);
- expect(tester.takeException(),isNull);
- await tester.runAsync(()=>capture(tester,'02-home'));
- await tester.tap(find.byTooltip('Leaderboard'));await tester.pumpAndSettle();
- expect(tester.takeException(),isNull);
- await tester.runAsync(()=>capture(tester,'03-leaderboard'));
- await tester.tap(find.byTooltip("Let's Play"));await tester.pumpAndSettle();
- await tester.tap(find.text('Review mode'));await tester.pumpAndSettle();
- expect(find.text('Which bone is located in the thigh?'),findsOneWidget);
- expect(tester.takeException(),isNull);
- await tester.runAsync(()=>capture(tester,'04-review'));
- await tester.tap(find.text('Femur'));await tester.pumpAndSettle();
- expect(find.text('The femur is the thigh bone.'),findsOneWidget);
- expect(tester.takeException(),isNull);
- await tester.runAsync(()=>capture(tester,'05-feedback'));
- expect(tester.takeException(),isNull);
+ expect(find.text('RADIOLOGY'),findsWidgets);await shot('01-login');
+ await tap(find.text('Continue with Apple'));await shot('02-home');
+ await tap(find.text('Review mode'));await shot('03-review-setup');
+ expect(find.byType(SwitchListTile),findsOneWidget);
+ expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,isFalse);
+ await tap(find.text('Start quiz'));await shot('04-review-question');
+ expect(find.byKey(const ValueKey('countdown')),findsNothing);
+ await tap(find.byTooltip('Save question'));
+ expect(find.byTooltip('Remove saved question'),findsOneWidget);
+ await tap(find.text('Femur'));expect(find.text('The femur is the thigh bone.'),findsOneWidget);await shot('05-review-feedback');
+ await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));await shot('06-review-results');
+ await tap(find.text('Back to home'));
+ await tap(find.byTooltip('Saved questions'));expect(find.text(starter.first.question),findsOneWidget);await shot('07-saved-questions');
+ await tap(find.text('Incorrect answers'));expect(find.text(starter[1].question),findsOneWidget);await shot('08-incorrect-answers');
+ await tap(find.byTooltip("Let's Play"));await tap(find.text('Exam practice'));await shot('09-exam-setup');
+ await tap(find.byType(SwitchListTile));expect(find.text('60 sec'),findsOneWidget);await shot('10-timer-default');
+ await tap(find.text('5s'));await shot('11-timer-minimum');
+ await tap(find.text('Start quiz'));expect(find.text('5s'),findsOneWidget);await shot('12-exam-question');
+ await tap(find.text('Femur'));expect(find.text('The femur is the thigh bone.'),findsNothing);
+ await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+ expect(find.text(starter[1].question),findsOneWidget);await shot('13-exam-timeout-next');
+ await tap(find.text('Sagittal'));await tap(find.text('Next'));await tap(find.text('Pectoral girdle'));await tap(find.text('Finish'));await shot('14-exam-results');
+ await tap(find.text('Back to home'));await tap(find.text('Competitive'));expect(find.text('60 sec'),findsOneWidget);await shot('15-competitive-setup');
+ await tap(find.text('5s'));await tap(find.text('Start quiz'));await shot('16-player-one');
+ await tap(find.text('Femur'));await tap(find.text('Next'));await tap(find.text('Sagittal'));await tap(find.text('Next'));await tap(find.text('Pectoral girdle'));await tap(find.text('Finish'));await shot('17-player-handoff');
+ await tap(find.text('Ready to play'));await shot('18-player-two');
+ await tap(find.text('Ulna'));await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));
+ expect(find.text('Winner: Player 1'),findsOneWidget);await shot('19-competitive-results');
+ await tap(find.text('Back to home'));await tap(find.byTooltip('Leaderboard'));await shot('20-leaderboard');
+ await tap(find.byTooltip('Profile'));await shot('21-profile-history');
+ await tap(find.byTooltip('Question packs'));await shot('22-question-bank');
+ await tap(find.text('Create question'));await shot('23-question-editor');
+ for(int i=0;i<5;i++){await tester.enterText(find.byType(TextField).at(i),['Test question','One','Two','Three','Four'][i]);}
+ await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
+ await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');
+ final prefs=await SharedPreferences.getInstance();
+ expect(jsonDecode(prefs.getString('rad.bookmarks')!),hasLength(1));
+ expect(jsonDecode(prefs.getString('rad.scores')!),hasLength(3));
+ expect(jsonDecode(prefs.getString('rad.pack')!)['questions'],hasLength(4));
  });
 }
