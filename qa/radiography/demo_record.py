@@ -27,7 +27,8 @@ def tap(label,scroll=False):
   time.sleep(.5)
  (out/'missing.xml').write_bytes(raw);raise AssertionError(label)
 def back():adb('shell','input','keyevent','4');time.sleep(.65)
-def nav(n):xy((n+.5)/5,.94)
+def nav(n):
+ adb('shell','input','tap',str([76,228,390,552,704][n]),'1515');time.sleep(.8)
 def start_record():
  global rec
  n=len(clips);path=f'/sdcard/demo-{n}.mp4';rec=sp.Popen(['adb','shell','screenrecord','--size','780x1688','--bit-rate','3500000','--time-limit','180',path],stdout=sp.DEVNULL,stderr=sp.DEVNULL);clips.append(path);time.sleep(1)
@@ -54,7 +55,7 @@ try:
  tap('Review mode');snap('03-review-setup');tap('Start quiz');snap('04-review-question')
  tap('Save question');tap('Femur');snap('05-feedback');tap('Next',True);tap('Coronal');tap('Next',True);tap('Patella');tap('Finish',True);snap('06-results');tap('Back to home')
  nav(4);snap('07-saved');tap('Incorrect answers');snap('08-mistakes');nav(2)
- tap('Exam practice');snap('09-exam-setup');tap('Time limit');snap('10-timer-default');tap('5s');snap('11-timer-minimum');tap('60s');tap('Start quiz');snap('12-exam-question')
+ tap('Exam practice',True);snap('09-exam-setup');tap('Time limit');snap('10-timer-default');tap('5s');snap('11-timer-minimum');tap('60s');tap('Start quiz');snap('12-exam-question')
  tap('Femur');tap('Next',True);tap('Sagittal');tap('Next',True);tap('Pectoral girdle');tap('Finish',True);snap('14-exam-results');tap('Back to home')
  chapter()
  tap('Competitive',True);snap('15-competitive-setup');tap('Start quiz');snap('16-player-one')
