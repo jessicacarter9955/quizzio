@@ -1,78 +1,170 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:wordweaver/l10n/app_localizations.dart';
-import 'package:wordweaver/services/theme_service.dart';
-import 'package:wordweaver/services/locale_service.dart';
-import 'screens/home_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:file_picker/file_picker.dart';
 
-void main() {
-  runApp(const WordweaverApp());
+void main() => runApp(const RadQuizApp());
+const pink=Color(0xffef6391);
+const blue=Color(0xff5264df);
+const mint=Color(0xffe6f8f6);
+const langs={'en':'🇺🇸 English (US)','it':'🇮🇹 Italiano','es':'🇪🇸 Español','fr':'🇫🇷 Français','de':'🇩🇪 Deutsch'};
+const strings=<String,List<String>>{
+ 'play':["Let's Play","Giochiamo","¡A jugar!","Jouons !","Los geht’s!"],
+ 'subtitle':['Be the first!','Arriva primo!','¡Sé el primero!','Sois le premier !','Sei der Erste!'],
+ 'review':['Review mode','Ripasso','Repaso','Révision','Wiederholung'],
+ 'exam':['Exam practice','Simulazione esame','Simulacro','Examen blanc','Probeprüfung'],
+ 'duel':['Challenge a classmate','Sfida un compagno','Reta a un compañero','Défie un camarade','Fordere jemanden heraus'],
+ 'rank':['Leaderboard','Classifica','Clasificación','Classement','Rangliste'],
+ 'today':['Today','Oggi','Hoy','Aujourd’hui','Heute'],
+ 'week':['Week','Settimana','Semana','Semaine','Woche'],
+ 'all':['All Time','Sempre','Histórico','Tout le temps','Gesamt'],
+ 'continue':['Continue with','Continua con','Continuar con','Continuer avec','Weiter mit'],
+ 'apple':['Continue with Apple','Continua con Apple','Continuar con Apple','Continuer avec Apple','Weiter mit Apple'],
+ 'google':['Continue with Google','Continua con Google','Continuar con Google','Continuer avec Google','Weiter mit Google'],
+ 'facebook':['Continue with Facebook','Continua con Facebook','Continuar con Facebook','Continuer avec Facebook','Weiter mit Facebook'],
+ 'phone':['or sign in via phone number','oppure accedi con il numero di telefono','o entra con tu teléfono','ou via ton numéro de téléphone','oder mit Telefonnummer anmelden'],
+ 'terms':['Demo access — no account verification','Accesso demo — nessuna verifica','Acceso demo — sin verificación','Accès démo — sans vérification','Demo-Zugang — ohne Prüfung'],
+ 'language':['App Language','Lingua app','Idioma de la app','Langue de l’application','App-Sprache'],
+ 'profile':['Profile','Profilo','Perfil','Profil','Profil'],
+ 'import':['Import question pack','Importa domande','Importar preguntas','Importer des questions','Fragen importieren'],
+ 'logout':['Sign out','Esci','Cerrar sesión','Déconnexion','Abmelden'],
+ 'next':['Next','Avanti','Siguiente','Suivant','Weiter'],
+ 'finish':['Finish','Termina','Finalizar','Terminer','Beenden'],
+ 'score':['Score','Punteggio','Puntuación','Score','Punktzahl'],
+ 'correct':['Correct answer','Risposta corretta','Respuesta correcta','Bonne réponse','Richtige Antwort'],
+ 'back':['Back to home','Torna alla home','Volver al inicio','Retour à l’accueil','Zur Startseite'],
+ 'empty':['No completed sessions yet','Nessuna sessione completata','Sin sesiones completadas','Aucune session terminée','Noch keine abgeschlossenen Runden'],
+ 'local':['Local practice scores only','Solo punteggi locali','Solo resultados locales','Scores locaux uniquement','Nur lokale Ergebnisse'],
+ 'you':['You','Tu','Tú','Toi','Du'],
+ 'pending':['Online challenges are not connected yet.','Sfide online non ancora collegate.','Retos en línea aún no conectados.','Défis en ligne non connectés.','Online-Duelle noch nicht verbunden.'],
+ 'level':['Level','Livello','Nivel','Niveau','Stufe'],
+ 'packs':['Question packs','Pacchetti domande','Paquetes de preguntas','Lots de questions','Fragenpakete'],
+ 'error':['Invalid question pack','Pacchetto non valido','Paquete no válido','Lot non valide','Ungültiges Fragenpaket'],
+ 'saved':['Imported','Importato','Importado','Importé','Importiert'],
+ 'favorites':['Review incorrect answers','Ripassa gli errori','Repasar errores','Revoir les erreurs','Fehler wiederholen'],
+ 'none':['No incorrect answers yet','Nessun errore ancora','Aún sin errores','Aucune erreur','Noch keine Fehler'],
+};
+class Q {
+ final String id,question,explanation; final List<String> options; final int answer;
+ const Q(this.id,this.question,this.options,this.answer,this.explanation);
+ factory Q.fromJson(Map<String,dynamic> x){
+ final a=['A','B','C','D'].indexOf((x['correct_option']??'').toString().toUpperCase());
+ final id=x['question_id']?.toString()??'';
+ final question=x['question']?.toString()??'';
+ final o=['a','b','c','d'].map((k)=>x['option_$k']?.toString()??'').toList();
+ if(a<0||id.trim().isEmpty||question.trim().isEmpty||o.any((v)=>v.trim().isEmpty)||o.toSet().length!=4) throw const FormatException('Invalid question');
+ return Q(id,question,o,a,x['explanation']?.toString()??'');
+ }
 }
-
-class WordweaverApp extends StatelessWidget {
-  const WordweaverApp({super.key});
-
-  // High-contrast yellow accents for buttons, chips, icons and progress bars.
-  // Keep page surfaces neutral so quiz text stays easy to read.
-  static ColorScheme _yellowScheme(Brightness brightness) {
-    final dark = brightness == Brightness.dark;
-    return ColorScheme.fromSeed(
-      seedColor: const Color(0xFFFFD56C),
-      brightness: brightness,
-    ).copyWith(
-      primary: const Color(0xFFFFD56C),
-      onPrimary: const Color(0xFF181818),
-      primaryContainer: dark
-          ? const Color(0xFF4A3A16)
-          : const Color(0xFFFFF1CC),
-      onPrimaryContainer: dark
-          ? const Color(0xFFFFF1CC)
-          : const Color(0xFF181818),
-      secondary: const Color(0xFFFFD56C),
-      onSecondary: const Color(0xFF181818),
-      tertiary: const Color(0xFFE6A92D),
-      onTertiary: const Color(0xFF181818),
-      surfaceTint: const Color(0xFFFFD56C),
-      surface: dark ? const Color(0xFF181818) : const Color(0xFFFFFDF8),
-      onSurface: dark ? const Color(0xFFFFFDF8) : const Color(0xFF181818),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final themeService = ThemeService();
-    final localeService = LocaleService();
-
-    return ListenableBuilder(
-      listenable: Listenable.merge([themeService, localeService]),
-      builder: (context, _) {
-        final lightScheme = _yellowScheme(Brightness.light);
-        final darkScheme = _yellowScheme(Brightness.dark);
-
-        return MaterialApp(
-          title: 'Wordweaver',
-          debugShowCheckedModeBanner: false,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: const [
-            Locale('en'),
-            Locale('es'),
-            Locale('it'),
-            Locale('fr'),
-            Locale('de'),
-          ],
-          theme: ThemeData(useMaterial3: true, fontFamily: 'Poppins', colorScheme: lightScheme),
-          darkTheme: ThemeData(useMaterial3: true, fontFamily: 'Poppins', colorScheme: darkScheme),
-          themeMode: themeService.themeMode,
-          locale: localeService.locale,
-          home: const HomePage(),
-        );
-      },
-    );
-  }
+const starter=[
+ Q('a1','Which bone is located in the thigh?',['Femur','Humerus','Radius','Ulna'],0,'The femur is the thigh bone.'),
+ Q('a2','Which anatomical plane divides the body into left and right portions?',['Coronal','Sagittal','Transverse','Oblique'],1,'The sagittal plane separates left and right portions.'),
+ Q('a3','Which structure connects the upper limb to the trunk?',['Patella','Tibia','Pectoral girdle','Pelvic girdle'],2,'The pectoral girdle connects the upper limb to the trunk.'),
+];
+class RadQuizApp extends StatefulWidget {
+ const RadQuizApp({super.key});
+ @override State<RadQuizApp> createState()=>_RadQuizAppState();
 }
-
+class _RadQuizAppState extends State<RadQuizApp>{
+ String lang='en';
+ bool signed=false;
+ int tab=2,period=0;
+ List<Q> questions=[...starter],wrong=[];
+ List<Map<String,dynamic>> scores=[];
+ String? rawPack;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+ final p=await SharedPreferences.getInstance();if(!mounted)return;
+ setState((){
+ lang=langs.containsKey(p.getString('rad.locale'))?p.getString('rad.locale')!:'en';
+ rawPack=p.getString('rad.pack');
+ try{if(rawPack!=null)questions=decodePack(rawPack!);}catch(_){}
+ try{scores=(jsonDecode(p.getString('rad.scores')??'[]') as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}catch(_){}
+ final ids=p.getStringList('rad.wrong')??[];wrong=questions.where((q)=>ids.contains(q.id)).toList();
+ });
+ }
+ String t(String key)=>strings[key]?[langs.keys.toList().indexOf(lang)]??key;
+ List<Q> decodePack(String raw){
+ final d=jsonDecode(raw);final rows=d is List?d:(d as Map)['questions'];
+ if(rows is! List||rows.isEmpty)throw const FormatException('Empty pack');
+ final qs=rows.map((e)=>Q.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+ if(qs.map((q)=>q.id).toSet().length!=qs.length)throw const FormatException('Duplicate ID');
+ return qs;
+ }
+ Future<void> importPack(BuildContext c)async{
+ try{
+ final f=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
+ if(f==null)return;final Uint8List? bytes=f.files.single.bytes;
+ if(bytes==null)throw const FormatException('Missing bytes');
+ final raw=utf8.decode(bytes);final qs=decodePack(raw);final p=await SharedPreferences.getInstance();
+ await p.setString('rad.pack',raw);await p.remove('rad.wrong');
+ if(!mounted)return;setState((){questions=qs;wrong=[];rawPack=raw;});
+ if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('${t("saved")}: ${qs.length}')));
+ }catch(_){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(t('error'))));}
+ }
+ Future<void> saveLocale(String v)async{setState(()=>lang=v);final p=await SharedPreferences.getInstance();await p.setString('rad.locale',v);}
+ Future<void> start(BuildContext c,bool exam,{List<Q>? subset})async{
+ final qs=subset??questions;if(qs.isEmpty){ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(t('none'))));return;}
+ final result=await Navigator.of(c).push<Map<String,dynamic>>(MaterialPageRoute(builder:(_)=>QuizScreen(qs:qs,exam:exam,t:t)));
+ if(result==null||!mounted)return;
+ final missed=result['wrong'] as List<Q>;
+ setState((){final attempted=qs.map((q)=>q.id).toSet();wrong=[...wrong.where((q)=>!attempted.contains(q.id)),...missed];scores.add({'score':result['score'],'total':qs.length,'date':DateTime.now().toIso8601String()});});
+ final p=await SharedPreferences.getInstance();await p.setString('rad.scores',jsonEncode(scores));await p.setStringList('rad.wrong',wrong.map((q)=>q.id).toList());
+ }
+ @override Widget build(BuildContext context)=>MaterialApp(title:'RadQuiz',debugShowCheckedModeBanner:false,
+ locale:lang=='en'?const Locale('en','US'):Locale(lang),supportedLocales:const [Locale('en','US'),Locale('it'),Locale('es'),Locale('fr'),Locale('de')],
+ localizationsDelegates:GlobalMaterialLocalizations.delegates,
+ theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:pink),scaffoldBackgroundColor:Colors.white,fontFamily:'Poppins'),
+ home:Builder(builder:(c)=>signed?shell(c):login(c)));
+ Widget login(BuildContext c)=>Scaffold(body:Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff3295e9),Color(0xff5265db)])),child:SafeArea(child:LayoutBuilder(builder:(c,b)=>SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:b.maxHeight),child:Padding(padding:const EdgeInsets.fromLTRB(26,12,26,22),child:Column(children:[
+ SizedBox(height:b.maxHeight*.22),Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:25),decoration:const BoxDecoration(gradient:RadialGradient(colors:[Color(0xffb3ddff),Color(0x003c8de9)],radius:.68)),child:Transform.rotate(angle:-.055,child:Column(children:[logo('TRIVIA',58),logo('GAME',38)]))),
+ SizedBox(height:b.maxHeight*.105),Text(t('continue'),style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w500)),const SizedBox(height:14),
+ auth('apple',Icons.apple,Colors.black),auth('google',Icons.g_mobiledata,Colors.blue),auth('facebook',Icons.facebook,Colors.blue),
+ TextButton(onPressed:enter,child:Text(t('phone'),style:const TextStyle(color:Color(0xffe4eeff),fontSize:12))),
+ const SizedBox(height:24),Text(t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe4eeff),fontSize:10)),
+ ])))))));
+ Widget logo(String s,double size)=>Stack(alignment:Alignment.center,children:[
+ Text(s,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,foreground:Paint()..style=PaintingStyle.stroke..strokeWidth=9..color=const Color(0xff067d8e),shadows:const [Shadow(color:Colors.black54,offset:Offset(-4,7),blurRadius:5)])),
+ Text(s,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,color:Colors.white,shadows:const [Shadow(color:Color(0xffffb853),offset:Offset(1,2))]))]);
+ void enter()=>setState(()=>signed=true);
+ Widget auth(String key,IconData icon,Color color)=>Padding(padding:const EdgeInsets.only(bottom:12),child:SizedBox(width:double.infinity,height:49,child:FilledButton(onPressed:enter,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:Colors.black,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),child:Row(children:[Icon(icon,color:color,size:23),Expanded(child:Text(t(key),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:15))),const SizedBox(width:23)]))));
+ Widget shell(BuildContext c)=>Scaffold(body:SafeArea(child:switch(tab){0=>profile(c),1=>packs(c),3=>rank(),4=>favorites(c),_=>home(c)}),bottomNavigationBar:Container(decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xfff1f1f1)))),height:66,child:SafeArea(top:false,child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:List.generate(5,(i)=>IconButton(tooltip:t(['profile','packs','play','rank','favorites'][i]),onPressed:()=>setState(()=>tab=i),icon:i==2?Container(width:42,height:42,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xff9ca6e9),Color(0xfff899aa)])),child:const Icon(Icons.play_arrow_rounded,color:Colors.white)):Icon([Icons.person,Icons.storefront,Icons.play_arrow,Icons.emoji_events,Icons.favorite][i],color:tab==i?const Color(0xff333333):const Color(0xffc7c7d2)))))))));
+ Widget home(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,18,24,24),children:[
+ Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:()=>setState(()=>tab=4),icon:const Icon(Icons.favorite,color:Color(0xff00b7df))),IconButton(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.person,color:Color(0xff00b7df)))]),
+ Text(t('play'),style:const TextStyle(color:pink,fontSize:27,fontWeight:FontWeight.w700)),Text(t('subtitle'),style:const TextStyle(color:Colors.grey,fontSize:16)),const SizedBox(height:40),
+ level(1,'review',[pink,const Color(0xffef8b67)],Icons.menu_book_rounded,'📚',()=>start(c,false)),
+ level(2,'exam',[blue,const Color(0xff00bdeb)],Icons.play_arrow_rounded,'🩻',()=>start(c,true)),
+ level(3,'duel',[const Color(0xffa38ad7),const Color(0xfff7b7e7)],Icons.people_alt_outlined,'🏆',()=>showDialog<void>(context:c,builder:(d)=>AlertDialog(title:Text(t('duel')),content:Text(t('pending')),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('OK'))]))),
+ ]);
+ Widget level(int n,String key,List<Color> colors,IconData icon,String art,VoidCallback onTap)=>Padding(padding:const EdgeInsets.only(bottom:55),child:Stack(clipBehavior:Clip.none,children:[
+ Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Ink(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x26000000),offset:Offset(0,8),blurRadius:12)]),height:150,width:double.infinity,padding:const EdgeInsets.all(19),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("level")} $n',style:const TextStyle(color:Colors.white70,fontSize:15)),Text(t(key),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w600))])))),
+ Positioned(top:-31,right:20,child:IgnorePointer(child:Text(art,style:const TextStyle(fontSize:67))))]));
+ Widget rank(){
+ final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2|| (period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
+ final points=filtered.fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
+ return ListView(padding:const EdgeInsets.fromLTRB(24,30,24,20),children:[Text(t('rank'),textAlign:TextAlign.center,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w700)),const SizedBox(height:16),Row(children:List.generate(3,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Center(child:Text(t(['today','week','all'][i]),style:TextStyle(fontSize:12,color:period==i?Colors.white:Colors.black))),selected:period==i,showCheckmark:false,selectedColor:pink,onSelected:(_)=>setState(()=>period=i),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(24))))))),const SizedBox(height:30),
+ Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[podium(2,Colors.grey,55,false),podium(1,Colors.amber,83,filtered.isNotEmpty),podium(3,const Color(0xffad8650),55,false)]),const SizedBox(height:24),
+ Text(t('local'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.grey,fontSize:12)),const SizedBox(height:14),
+ if(filtered.isEmpty)Center(child:Text(t('empty')))else Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(19)),child:Row(children:[const Text('1'),const SizedBox(width:15),const CircleAvatar(child:Icon(Icons.person)),const SizedBox(width:12),Expanded(child:Text(t('you'),style:const TextStyle(fontWeight:FontWeight.w600))),Text('$points')])),
+ ]);
+ }
+ Widget podium(int n,Color color,double size,bool active)=>Column(children:[if(n==1)Icon(Icons.workspace_premium,color:color,size:29),Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:2)),child:CircleAvatar(backgroundColor:mint,child:Icon(active?Icons.person:Icons.person_outline,color:color,size:size*.57))),Positioned(bottom:-9,child:CircleAvatar(radius:14,backgroundColor:color,child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:12))))]),const SizedBox(height:15),Text(active?t('you'):'—')]);
+ Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('profile'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),const SizedBox(height:20),ListTile(title:Text(t('language')),leading:const Icon(Icons.language),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),ListTile(leading:const Icon(Icons.logout),title:Text(t('logout')),onTap:()=>setState((){signed=false;tab=2;}))]);
+ Widget packs(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('packs'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),ListTile(title:Text('${questions.length} questions'),leading:const Icon(Icons.library_books)),FilledButton.icon(onPressed:()=>importPack(c),icon:const Icon(Icons.upload_file),label:Text('${t("import")} (JSON)'))]);
+ Widget favorites(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('favorites'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),if(wrong.isEmpty)Text(t('none'))else ...wrong.map((q)=>ListTile(title:Text(q.question))),if(wrong.isNotEmpty)FilledButton(onPressed:()=>start(c,false,subset:List.of(wrong)),child:Text(t('review')))]);
+}
+class QuizScreen extends StatefulWidget{
+ final List<Q> qs;final bool exam;final String Function(String) t;
+ const QuizScreen({super.key,required this.qs,required this.exam,required this.t});
+ @override State<QuizScreen> createState()=>_QuizScreenState();
+}
+class _QuizScreenState extends State<QuizScreen>{
+ int index=0;bool finished=false;final answers=<int,int>{};
+ String t(String k)=>widget.t(k);
+ @override Widget build(BuildContext context){
+ final q=widget.qs[index];final selected=answers[index];final score=answers.entries.where((e)=>widget.qs[e.key].answer==e.value).length;
+ return Scaffold(appBar:AppBar(title:Text(t(widget.exam?'exam':'review'))),body:SafeArea(child:Padding(padding:const EdgeInsets.all(24),child:finished?ListView(children:[Text('${t("score")}: $score / ${widget.qs.length}',style:const TextStyle(fontSize:28,fontWeight:FontWeight.bold)),...widget.qs.asMap().entries.map((e)=>ListTile(title:Text(e.value.question),subtitle:Text('${t("correct")}: ${e.value.options[e.value.answer]}\n${e.value.explanation}'),leading:Icon(answers[e.key]==e.value.answer?Icons.check_circle:Icons.cancel,color:answers[e.key]==e.value.answer?Colors.green:Colors.red))),FilledButton(onPressed:()=>Navigator.pop(context,{'score':score,'wrong':widget.qs.asMap().entries.where((e)=>answers[e.key]!=e.value.answer).map((e)=>e.value).toList()}),child:Text(t('back')))]):ListView(children:[LinearProgressIndicator(value:(index+1)/widget.qs.length),const SizedBox(height:20),Text('${index+1} / ${widget.qs.length}'),const SizedBox(height:12),Text(q.question,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:20),...List.generate(4,(i)=>Padding(padding:const EdgeInsets.only(bottom:12),child:OutlinedButton(onPressed:!widget.exam&&selected!=null?null:()=>setState(()=>answers[index]=i),style:OutlinedButton.styleFrom(backgroundColor:!widget.exam&&selected!=null&&i==q.answer?Colors.green.shade100:selected==i?(!widget.exam?Colors.red.shade100:Colors.blue.shade100):null,padding:const EdgeInsets.all(18)),child:Text(q.options[i])))),if(!widget.exam&&selected!=null)Text(q.explanation),const SizedBox(height:18),FilledButton(onPressed:selected==null?null:()=>setState((){if(index==widget.qs.length-1){finished=true;}else{index++;}}),child:Text(t(index==widget.qs.length-1?'finish':'next')))]))));
+ }
+}
