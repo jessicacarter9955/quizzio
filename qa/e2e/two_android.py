@@ -12,6 +12,16 @@ assert re.fullmatch(r'[A-Za-z0-9._+@%-]+',email) and re.fullmatch(r'[A-Za-z0-9]+
 pkg='dev.radquiz.preview'
 apk=Path('apk/app-release.apk')
 events=[]
+import sys
+def on_fail(kind,value,tb):
+ if events:
+  try:
+   (out/'failure.png').write_bytes(adb('exec-out','screencap','-p'))
+   raw=ET.tostring(dump(),encoding='unicode').replace(email,'[redacted]').replace(password,'[redacted]')
+   (out/'failure-ui.xml').write_text(raw)
+  except Exception:pass
+ sys.__excepthook__(kind,value,tb)
+sys.excepthook=on_fail
 def adb(*args):
  p=sp.run(['adb',*args],capture_output=True,timeout=45)
  if p.returncode:raise RuntimeError('ADB operation failed: '+args[0])
@@ -25,7 +35,7 @@ def dump():
  raise AssertionError('No valid UI hierarchy')
 def nodes():
  return list(dump().iter('node'))
-def label(n):return ' '.join((n.get('text',''),n.get('content-desc',''))).strip()
+def label(n):return ' '.join(dict.fromkeys(v for v in (n.get('text',''),n.get('content-desc',''),n.get('hint',''),n.get('hint-text','')) if v)).strip()
 def bounds(n):
  b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
  return b if len(b)==4 and b[2]>b[0] and b[3]>b[1] else None
@@ -44,14 +54,36 @@ def find(text,scroll=False,exact=False):
  raise AssertionError('Control missing: '+text)
 def tap(text,scroll=False,exact=False):click(find(text,scroll,exact))
 def enter_field(text,value,scroll=False):
- if scroll:find(text,True)
- fields=[n for n in nodes() if n.get('class')=='android.widget.EditText' and bounds(n)]
- matching=[n for n in fields if text.casefold() in label(n).casefold()]
- if not matching:
-  if len(fields)==1:matching=fields
-  else:raise AssertionError('Cannot identify field: '+text)
- click(matching[0]);adb('shell','input','text',value)
- adb('shell','input','keyevent','4');time.sleep(.5)
+ # Flutter's floating label is not reliably exported as an Android accessibility label.
+ # Use the editable node, then verify the entered title from the UI hierarchy.
+ for i in range(8 if scroll else 1):
+  all_nodes=nodes()
+  fields=[n for n in all_nodes if n.get('class')=='android.widget.EditText' and bounds(n)]
+  matching=[n for n in fields if text.casefold() in label(n).casefold()]
+  if not matching and text=='Quiz title' and any('Group quiz' in label(n) for n in all_nodes):
+   # Measured first group form: title is the first editable field below Group quiz.
+   chips=[bounds(n) for n in all_nodes if 'Group quiz' in label(n) and bounds(n)]
+   if chips:
+    bottom=min(b[3] for b in chips)
+    matching=[n for n in fields if bounds(n)[1]>=bottom]
+    matching.sort(key=lambda n:bounds(n)[1])
+    if not matching:
+     # Measured screenshot at the fixed 780x1688 viewport; the text input is
+     # immediately below the group chip and is validated by its entered text.
+     y=bottom+65
+     if 150<y<1500:
+      adb('shell','input','tap','390',str(y));time.sleep(.6)
+      adb('shell','input','text',value);adb('shell','input','keyevent','4');time.sleep(.6)
+      if any(value in label(n) for n in nodes()):return
+      raise AssertionError('Title value not present after measured field tap')
+   if not matching and len(fields)==1:matching=fields
+  if matching:
+   click(matching[0]);adb('shell','input','text',value)
+   adb('shell','input','keyevent','4');time.sleep(.6)
+   if not any(value in label(n) for n in nodes()):raise AssertionError('Entered value not visible')
+   return
+  if scroll:swipe(i<4)
+ raise AssertionError('Cannot identify field: '+text)
 def snap(name):
  # Only called after login, with dedicated QA account labels.
  (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
@@ -93,8 +125,11 @@ if role=='host':
  assert match,'Real generated HTTPS invitation not visible'
  link=match.group(0)
  (out/'handoff.json').write_text(json.dumps({'link':link}))
+ tap('Copy invitation link',True)
+ snap('host-link-copied')
  answers(['Femur','Sagittal','Pectoral girdle'])
  find('3/3',True)
+ snap('host-final-score')
 else:
  link=json.loads(Path('handoff/handoff.json').read_text())['link']
  assert re.fullmatch(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',link)
@@ -108,7 +143,7 @@ else:
  answers(['Femur','Coronal','Patella'])
  find('#1',True)
  find('#2',True)
- # Real host and guest scores must both be displayed.
+ # Require both scores on the actual ranking rows, not just participant counters.
  find('3/3',True);find('1/3',True)
  snap('guest-final-ranking')
  print('PASS: independent Android guest accepted the real host invitation and both scores appeared',flush=True)

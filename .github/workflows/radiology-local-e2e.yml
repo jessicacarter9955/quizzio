@@ -2,7 +2,7 @@ name: Radiology two Android E2E no external mail
 on:
   push:
     branches: [feat/radiography-trivia]
-    paths: ['qa/e2e/group_schema.sql','qa/e2e/local_stack.py','.github/workflows/radiology-local-e2e.yml']
+    paths: ['qa/e2e/two_android.py','qa/e2e/group_schema.sql','qa/e2e/local_stack.py','.github/workflows/radiology-local-e2e.yml']
   workflow_dispatch:
 permissions:
   contents: read
