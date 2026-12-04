@@ -50,10 +50,12 @@ jobs:
           QA_EMAIL: ${{ env.QA_HOST_EMAIL }}
           QA_PASSWORD: ${{ env.QA_HOST_PASSWORD }}
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
-          target: google_apis
-          profile: pixel_7
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: python3 qa/e2e/two_android.py
@@ -68,10 +70,12 @@ jobs:
           QA_EMAIL: ${{ env.QA_GUEST_EMAIL }}
           QA_PASSWORD: ${{ env.QA_GUEST_PASSWORD }}
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
-          target: google_apis
-          profile: pixel_7
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot

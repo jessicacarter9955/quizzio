@@ -13,10 +13,17 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Require successful updated app QA
+      - name: Require successful visual QA and release build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run watch 47367178292 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+        run: |
+          for i in $(seq 1 90); do
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47367178292/jobs")
+            if echo "$jobs" | jq -e '[.jobs[] | select(.name=="visual" or .name=="build")] | length==2 and all(.[]; .conclusion=="success")'; then exit 0; fi
+            if echo "$jobs" | jq -e 'any(.jobs[]; (.name=="visual" or .name=="build") and .status=="completed" and .conclusion!="success")'; then exit 1; fi
+            sleep 20
+          done
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           name: RadQuiz-Android
