@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "pack_id": "radiography_sample",
+  "title": "Radiography sample — draft",
+  "questions": [
+    {
+      "question_id": "demo_001",
+      "category": "Anatomy",
+      "difficulty": "easy",
+      "question": "Which bone is located in the thigh?",
+      "option_a": "Femur",
+      "option_b": "Humerus",
+      "option_c": "Radius",
+      "option_d": "Ulna",
+      "correct_option": "A",
+      "explanation": "The femur is the bone of the thigh.",
+      "image_url": "",
+      "source_url": "",
+      "review_status": "draft"
+    }
+  ]
+}
