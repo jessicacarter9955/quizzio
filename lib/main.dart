@@ -135,39 +135,59 @@ class _RadQuizAppState extends State<RadQuizApp>{
  localizationsDelegates:GlobalMaterialLocalizations.delegates,
  theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:pink),scaffoldBackgroundColor:Colors.white,fontFamily:'Poppins'),
  home:Builder(builder:(c)=>signed?shell(c):login(c)));
- Widget login(BuildContext c)=>Scaffold(body:Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff3295e9),Color(0xff5265db)])),child:SafeArea(child:LayoutBuilder(builder:(c,b)=>SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:b.maxHeight),child:Padding(padding:const EdgeInsets.fromLTRB(26,12,26,22),child:Column(children:[
- SizedBox(height:b.maxHeight*.22),Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:25),decoration:const BoxDecoration(gradient:RadialGradient(colors:[Color(0xffb3ddff),Color(0x003c8de9)],radius:.68)),child:Transform.rotate(angle:-.055,child:Column(children:[logo('TRIVIA',58),logo('GAME',38)]))),
- SizedBox(height:b.maxHeight*.105),Text(t('continue'),style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w500)),const SizedBox(height:14),
+ Widget login(BuildContext c)=>Scaffold(body:Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff3295e9),Color(0xff3d82e5),Color(0xff5366db)])),child:SafeArea(child:LayoutBuilder(builder:(c,b){
+ final h=b.maxHeight<690?690.0:b.maxHeight;
+ return SingleChildScrollView(child:SizedBox(height:h,width:b.maxWidth,child:Stack(alignment:Alignment.center,children:[
+ Positioned(top:h*.075,left:0,right:0,height:h*.47,child:const DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(colors:[Color(0xccd0eaff),Color(0x55a1cfff),Color(0x003c8de9)],stops:[0,.48,1],radius:.57)))),
+ Positioned(top:h*.238,left:b.maxWidth*.085,right:b.maxWidth*.085,height:h*.19,child:ShaderMask(blendMode:BlendMode.dstIn,shaderCallback:(rect)=>const RadialGradient(colors:[Colors.white,Colors.white,Colors.transparent],stops:[0,.74,1],radius:.68).createShader(rect),child:Image.asset('assets/images/radquiz_reference_logo.jpg',fit:BoxFit.fill,filterQuality:FilterQuality.high))),
+ Positioned(top:h*.58,left:25,right:25,child:Column(children:[
+ Text(t('continue'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w500)),const SizedBox(height:15),
  auth('apple',Icons.apple,Colors.black),auth('google',Icons.g_mobiledata,Colors.blue),auth('facebook',Icons.facebook,Colors.blue),
  TextButton(onPressed:enter,child:Text(t('phone'),style:const TextStyle(color:Color(0xffe4eeff),fontSize:12))),
- const SizedBox(height:24),Text(t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe4eeff),fontSize:10)),
- ]))))))));
- Widget logo(String s,double size)=>Stack(alignment:Alignment.center,children:[
- Text(s,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,foreground:Paint()..style=PaintingStyle.stroke..strokeWidth=9..color=const Color(0xff067d8e),shadows:const [Shadow(color:Colors.black54,offset:Offset(-4,7),blurRadius:5)])),
- Text(s,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,color:Colors.white,shadows:const [Shadow(color:Color(0xffffb853),offset:Offset(1,2))]))]);
+ ])),
+ Positioned(bottom:22,left:16,right:16,child:Text(t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffd5e5ff),fontSize:10))),
+ ])));
+ }))));
  void enter()=>setState(()=>signed=true);
- Widget auth(String key,IconData icon,Color color)=>Padding(padding:const EdgeInsets.only(bottom:12),child:SizedBox(width:double.infinity,height:49,child:FilledButton(onPressed:enter,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:Colors.black,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),child:Row(children:[Icon(icon,color:color,size:23),Expanded(child:Text(t(key),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:15))),const SizedBox(width:23)]))));
+ Widget auth(String key,IconData icon,Color color)=>Padding(padding:const EdgeInsets.only(bottom:12),child:SizedBox(width:double.infinity,height:49,child:FilledButton(onPressed:enter,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:Colors.black,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),child:Row(children:[if(key=='google')const SizedBox(width:23,height:23,child:CustomPaint(painter:GoogleMark()))else Icon(icon,color:color,size:23),Expanded(child:Text(t(key),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w500,fontSize:15))),const SizedBox(width:23)]))));
  Widget shell(BuildContext c)=>Scaffold(body:SafeArea(child:switch(tab){0=>profile(c),1=>packs(c),3=>rank(),4=>favorites(c),_=>home(c)}),bottomNavigationBar:Container(decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xfff1f1f1)))),height:66,child:SafeArea(top:false,child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:List.generate(5,(i)=>IconButton(tooltip:t(['profile','packs','play','rank','favorites'][i]),onPressed:()=>setState(()=>tab=i),icon:i==2?Container(width:42,height:42,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xff9ca6e9),Color(0xfff899aa)])),child:const Icon(Icons.play_arrow_rounded,color:Colors.white)):Icon([Icons.person,Icons.library_books_outlined,Icons.play_arrow,Icons.emoji_events,Icons.favorite][i],color:tab==i?const Color(0xff333333):const Color(0xffc7c7d2))))))));
- Widget home(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,18,24,24),children:[
- Row(mainAxisAlignment:MainAxisAlignment.end,children:[IconButton(onPressed:()=>setState(()=>tab=4),icon:const Icon(Icons.favorite,color:Color(0xff00b7df))),IconButton(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.person,color:Color(0xff00b7df)))]),
- Text(t('play'),style:const TextStyle(color:pink,fontSize:27,fontWeight:FontWeight.w700)),Text(t('subtitle'),style:const TextStyle(color:Colors.grey,fontSize:16)),const SizedBox(height:40),
+ Widget home(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,42,24,24),children:[
+ Row(mainAxisAlignment:MainAxisAlignment.end,children:[roundAction(Icons.favorite,()=>setState(()=>tab=4)),const SizedBox(width:12),roundAction(Icons.person,()=>setState(()=>tab=0))]),const SizedBox(height:10),
+ Text(t('play'),style:const TextStyle(color:pink,fontSize:27,fontWeight:FontWeight.w600)),Text(t('subtitle'),style:const TextStyle(color:Colors.grey,fontSize:16)),const SizedBox(height:48),
  level(1,'review',[pink,const Color(0xffef8b67)],Icons.menu_book_rounded,'📚',()=>start(c,false)),
  level(2,'exam',[blue,const Color(0xff00bdeb)],Icons.play_arrow_rounded,'🩻',()=>start(c,true)),
  level(3,'duel',[const Color(0xffa38ad7),const Color(0xfff7b7e7)],Icons.people_alt_outlined,'🏆',()=>showDialog<void>(context:c,builder:(d)=>AlertDialog(title:Text(t('duel')),content:Text(t('pending')),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text(MaterialLocalizations.of(d).okButtonLabel))]))),
  ]);
- Widget level(int n,String key,List<Color> colors,IconData icon,String art,VoidCallback onTap)=>Padding(padding:const EdgeInsets.only(bottom:55),child:Stack(clipBehavior:Clip.none,children:[
- Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Ink(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x26000000),offset:Offset(0,8),blurRadius:12)]),height:150,width:double.infinity,padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("level")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))])))),
- Positioned(top:-32,right:16,child:IgnorePointer(child:SizedBox(width:86,height:83,child:CustomPaint(painter:RadCardArt(n)))))]));
+ Widget level(int n,String key,List<Color> colors,IconData icon,String art,VoidCallback onTap)=>Padding(padding:const EdgeInsets.only(bottom:62),child:Stack(clipBehavior:Clip.none,children:[
+ Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Ink(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x32000000),offset:Offset(0,10),blurRadius:15,spreadRadius:-3)]),height:150,width:double.infinity,padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("level")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))])))),
+ Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
+ Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xffededed))),child:Icon(icon,color:const Color(0xff00b7df),size:19)));
+ Widget avatar(int index,double size)=>ClipOval(child:SizedBox(width:size,height:size,child:Stack(clipBehavior:Clip.hardEdge,children:[Positioned(left:-(index%4)*size,top:-(index~/4)*size,width:size*4,height:size*2,child:Image.asset('assets/images/radquiz_reference_avatars.jpg',fit:BoxFit.fill,filterQuality:FilterQuality.high))])));
  Widget rank(){
- final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2|| (period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
+ final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
- return ListView(padding:const EdgeInsets.fromLTRB(24,30,24,20),children:[Text(t('rank'),textAlign:TextAlign.center,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w700)),const SizedBox(height:16),Row(children:List.generate(3,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Center(child:Text(t(['today','week','all'][i]),style:TextStyle(fontSize:12,color:period==i?Colors.white:Colors.black))),selected:period==i,showCheckmark:false,selectedColor:pink,onSelected:(_)=>setState(()=>period=i),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(24))))))),const SizedBox(height:30),
- Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[podium(2,Colors.grey,55,false),podium(1,Colors.amber,83,filtered.isNotEmpty),podium(3,const Color(0xffad8650),55,false)]),const SizedBox(height:24),
- Text(t('local'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.grey,fontSize:12)),const SizedBox(height:14),
- if(filtered.isEmpty)Center(child:Text(t('empty')))else Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(19)),child:Row(children:[const Text('1'),const SizedBox(width:15),const CircleAvatar(child:Icon(Icons.person)),const SizedBox(width:12),Expanded(child:Text(t('you'),style:const TextStyle(fontWeight:FontWeight.w600))),Text('$points')])),
+ final factor=[1,3,7][period];
+ final sample=[('Sophia',2550*factor,1),('Dylan',2420*factor,0),('Austin',2110*factor,2),('Amelia',1970*factor,4),('Liliana',1965*factor,5),('Thomas',1840*factor,6),('Ariana',1802*factor,7)];
+ final user=(t('you'),points,3);
+ final standings=[...sample,user]..sort((a,b)=>b.$2.compareTo(a.$2));
+ final userRank=standings.indexOf(user)+1;
+ return ListView(padding:const EdgeInsets.fromLTRB(24,47,24,14),children:[
+ Text(t('rank'),textAlign:TextAlign.center,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w600)),const SizedBox(height:15),
+ Row(children:List.generate(3,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:InkWell(onTap:()=>setState(()=>period=i),borderRadius:BorderRadius.circular(24),child:Container(height:35,alignment:Alignment.center,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:period==i?const LinearGradient(colors:[Color(0xfff56d90),Color(0xffff7eae)]):null,border:Border.all(color:period==i?Colors.transparent:const Color(0xffeeeeee),width:1.6)),child:Text(t(['today','week','all'][i]),maxLines:1,style:TextStyle(fontSize:12,fontWeight:FontWeight.w500,color:period==i?Colors.white:Colors.black)))))))),
+ const SizedBox(height:22),
+ Row(crossAxisAlignment:CrossAxisAlignment.center,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[podium(2,standings[1],const Color(0xffaaaab0),67),podium(1,standings[0],const Color(0xfff0b900),108),podium(3,standings[2],const Color(0xffad8650),67)]),
+ const SizedBox(height:22),
+ rankRow(userRank,user,true),
+ const SizedBox(height:9),
+ ...standings.asMap().entries.where((e)=>e.key>=3&&e.value!=user).map((e)=>Padding(padding:const EdgeInsets.only(bottom:10),child:rankRow(e.key+1,e.value,false))),
+ Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.grey,fontSize:10)),
  ]);
  }
- Widget podium(int n,Color color,double size,bool active)=>Column(children:[if(n==1)Icon(Icons.workspace_premium,color:color,size:29),Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:2)),child:CircleAvatar(backgroundColor:mint,child:Icon(active?Icons.person:Icons.person_outline,color:color,size:size*.57))),Positioned(bottom:-9,child:CircleAvatar(radius:14,backgroundColor:color,child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:12))))]),const SizedBox(height:15),Text(active?t('you'):'—')]);
+ Widget rankRow(int n,(String,int,int) entry,bool isYou)=>Container(height:68,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:isYou?Colors.white:mint,borderRadius:BorderRadius.circular(19),border:isYou?Border.all(color:const Color(0xffededed),width:2):null),child:Row(children:[SizedBox(width:23,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$n',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),Icon(n.isEven?Icons.arrow_drop_down:Icons.arrow_drop_up,color:n.isEven?const Color(0xffee8e72):const Color(0xffedc413),size:21)])),const SizedBox(width:9),avatar(entry.$3,46),const SizedBox(width:12),Expanded(child:Text(entry.$1,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500))),Container(width:66,height:26,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xffd8e4e3),borderRadius:BorderRadius.circular(20)),child:Text('${entry.$2}',style:const TextStyle(fontSize:12)))]));
+ Widget podium(int n,(String,int,int) entry,Color color,double size)=>Column(mainAxisSize:MainAxisSize.min,children:[
+ if(n==1)const Icon(Icons.workspace_premium,color:Color(0xffa5cb50),size:30)else const SizedBox(height:30),
+ Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:3)),child:avatar(entry.$3,size)),Positioned(bottom:-11,child:Container(width:31,height:31,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[color.withValues(alpha:.66),color])),child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w600))))]),
+ const SizedBox(height:18),Text(entry.$1,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))]);
  Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('profile'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),const SizedBox(height:20),ListTile(title:Text(t('language')),leading:const Icon(Icons.language),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),ListTile(leading:const Icon(Icons.logout),title:Text(t('logout')),onTap:()=>setState((){signed=false;tab=2;}))]);
  Widget packs(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('packs'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),ListTile(title:Text('${questions.length} ${t("questions")}'),leading:const Icon(Icons.library_books)),FilledButton.icon(onPressed:()=>importPack(c),icon:const Icon(Icons.upload_file),label:Text('${t("import")} (JSON / XLSX)'))]);
  Widget favorites(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('favorites'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),if(wrong.isEmpty)Text(t('none'))else ...wrong.map((q)=>ListTile(title:Text(q.question))),if(wrong.isNotEmpty)FilledButton(onPressed:()=>start(c,false,subset:List.of(wrong)),child:Text(t('review')))]);
@@ -227,4 +247,18 @@ class RadCardArt extends CustomPainter {
   canvas.restore();
  }
  @override bool shouldRepaint(covariant RadCardArt oldDelegate)=>oldDelegate.kind!=kind;
+}
+
+class GoogleMark extends CustomPainter {
+ const GoogleMark();
+ @override void paint(Canvas canvas, Size size){
+ final c=Offset(size.width/2,size.height/2),r=size.width*.30;
+ final rect=Rect.fromCircle(center:c,radius:r);
+ final p=Paint()..style=PaintingStyle.stroke..strokeWidth=size.width*.16..strokeCap=StrokeCap.butt;
+ const colors=[Color(0xff4285f4),Color(0xff34a853),Color(0xfffbbc05),Color(0xffea4335)];
+ const starts=[-.1,.77,2.38,3.55], sweeps=[.9,1.63,1.2,2.02];
+ for(int i=0;i<4;i++){p.color=colors[i];canvas.drawArc(rect,starts[i],sweeps[i],false,p);}
+ p.color=colors[0];canvas.drawLine(c,Offset(c.dx+r,c.dy),p);
+ }
+ @override bool shouldRepaint(covariant GoogleMark oldDelegate)=>false;
 }
