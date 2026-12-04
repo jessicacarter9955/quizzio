@@ -3,6 +3,8 @@ import 'radiology_online.dart';
 import 'radiology_invites.dart';
 import 'radiology_auth.dart';
 import 'radiology_theme.dart';
+import 'radiology_choice.dart';
+import 'radiology_avatar.dart';
 import 'package:app_links/app_links.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -333,7 +335,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  return ListView(padding:const EdgeInsets.fromLTRB(24,38,24,24),children:[
  pageTitle(t('library'),Icons.bookmark_outline),
  if(dueQuestions.isNotEmpty)...[primaryAction('${t('smart')} • ${dueQuestions.length}',()=>start(c,false,subset:dueQuestions),Icons.auto_awesome),const SizedBox(height:16)],
- Row(children:List.generate(2,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Text(t(i==0?'library':'mistakes'),style:TextStyle(fontSize:12,color:libraryTab==i?Colors.white:Colors.black)),selected:libraryTab==i,selectedColor:blue,showCheckmark:false,onSelected:(_)=>setState((){libraryTab=i;libraryPage=0;})))))),
+ Row(children:List.generate(2,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:RadChoice(t(i==0?'library':'mistakes'),selected:libraryTab==i,onBlue:true,onTap:()=>setState((){libraryTab=i;libraryPage=0;})))))),
  const SizedBox(height:20),
  if(list.isEmpty)panel([const Icon(Icons.bookmark_border,size:40,color:blue),const SizedBox(height:10),Text(t(libraryTab==0?'nosaved':'none'),textAlign:TextAlign.center)])
  else ...[pageControls(libraryPage,list.length,10,(v)=>setState(()=>libraryPage=v)),...list.skip(libraryPage.clamp(0,((list.length-1)/10).floor().clamp(0,100000)).toInt()*10).take(10).map((q)=>Padding(padding:const EdgeInsets.only(bottom:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),subtitle:Text(libraryTab==0?q.options[q.answer]:'${recall[q.bookmarkKey]?.errors??0} ${t('errors')} • ${t(recall[q.bookmarkKey]?.category??'learning')}'),trailing:IconButton(tooltip:t(isSaved(q)?'unsave':'save'),onPressed:()=>toggleSave(q),icon:Icon(isSaved(q)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900))))])))],
@@ -362,11 +364,11 @@ class _SetupScreenState extends State<SetupScreen>{
  pageTitle(t(widget.mode),Icons.tune),gradientPanel([Text(t(widget.mode+'desc'),style:const TextStyle(color:Colors.white,fontSize:16,height:1.5))]),
  const SizedBox(height:22),panel([Text(t('count'),style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:8),
  Row(children:[IconButton(onPressed:count>1?()=>setState(()=>count--):null,icon:const Icon(Icons.remove_circle_outline)),Expanded(child:Text('$count / ${widget.available}',textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),IconButton(onPressed:count<widget.available?()=>setState(()=>count++):null,icon:const Icon(Icons.add_circle_outline))]),
- Wrap(spacing:8,children:[for(final n in [3,10,20,50])if(n<=widget.available)ChoiceChip(label:Text('$n questions'),selected:count==n,onSelected:(_)=>setState(()=>count=n)),TextButton(onPressed:()=>setState(()=>count=widget.available),child:Text(t('allquestions')))])]),
+ Wrap(spacing:7,runSpacing:7,children:[for(final n in [3,10,20,50])if(n<=widget.available)RadChoice('$n questions',selected:count==n,onTap:()=>setState(()=>count=n)),RadChoice(t('allquestions'),selected:count==widget.available,onTap:()=>setState(()=>count=widget.available))])]),
  const SizedBox(height:16),panel([SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(t('timed')),value:timed,onChanged:widget.mode=='duel'?null:(v)=>setState(()=>timed=v)),
  if(timed)...[Text(t('perquestion'),style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:10),
  Row(children:[IconButton(tooltip:'-5 s',onPressed:seconds>5?()=>setState(()=>seconds-=5):null,icon:const Icon(Icons.remove_circle_outline,color:blue)),Expanded(child:Text('$seconds sec',key:const ValueKey('configured-seconds'),textAlign:TextAlign.center,style:const TextStyle(fontSize:30,fontWeight:FontWeight.bold,color:blue))),IconButton(tooltip:'+5 s',onPressed:seconds<300?()=>setState(()=>seconds+=5):null,icon:const Icon(Icons.add_circle_outline,color:blue))]),
- Wrap(spacing:6,runSpacing:4,children:[for(final v in [5,10,15,30,60,90,120,180,300])ChoiceChip(label:Text('${v}s'),selected:v==seconds,showCheckmark:false,selectedColor:blue,labelStyle:TextStyle(color:v==seconds?Colors.white:Colors.black),onSelected:(_)=>setState(()=>seconds=v))])]]),
+ Wrap(spacing:6,runSpacing:4,children:[for(final v in [5,10,15,30,60,90,120,180,300])RadChoice('${v}s',selected:v==seconds,onTap:()=>setState(()=>seconds=v))])]]),
  
  const SizedBox(height:22),primaryAction(t('practice'),()=>Navigator.pop(context,QuizConfig(count,timed?seconds:null)),Icons.play_arrow_rounded),if(widget.onOnline!=null)...[const SizedBox(height:12),primaryAction(t('online'),widget.onOnline,Icons.people_alt_outlined)]
  ])));
@@ -383,9 +385,9 @@ class _QuestionEditorState extends State<QuestionEditor>{
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(t('create'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
  pageTitle(t('create'),Icons.edit_note),
  input(0,t('question')),const Text('Number of answer options',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
- Wrap(spacing:8,children:[for(final n in [2,3,4])ChoiceChip(label:Text('$n options'),selected:optionCount==n,onSelected:(_)=>setState((){optionCount=n;if(correct>=n)correct=0;}))]),
+ Wrap(spacing:8,children:[for(final n in [2,3,4])RadChoice('$n options',selected:optionCount==n,onBlue:true,onTap:()=>setState((){optionCount=n;if(correct>=n)correct=0;}))]),
  const SizedBox(height:12),for(int i=1;i<=optionCount;i++)input(i,'${t('option')} ${['A','B','C','D'][i-1]}'),
- Text(t('correct'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),Wrap(spacing:8,children:List.generate(optionCount,(i)=>ChoiceChip(label:Text(['A','B','C','D'][i]),selected:correct==i,onSelected:(_)=>setState(()=>correct=i)))),const SizedBox(height:12),input(5,t('explanation')),
+ Text(t('correct'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),Wrap(spacing:8,children:List.generate(optionCount,(i)=>RadChoice(['A','B','C','D'][i],selected:correct==i,onBlue:true,onTap:()=>setState(()=>correct=i)))),const SizedBox(height:12),input(5,t('explanation')),
  if(error!=null)panel([Text(error!,style:const TextStyle(color:Color(0xffc33140)))]),
  const SizedBox(height:16),primaryAction(t('add'),(){final v=fields.map((f)=>f.text.trim()).toList();final options=v.sublist(1,optionCount+1);if(v[0].isEmpty||options.any((x)=>x.isEmpty)||options.map((x)=>x.toLowerCase()).toSet().length!=optionCount){setState(()=>error=t('invalid'));return;}Navigator.pop(context,Q('local_${DateTime.now().microsecondsSinceEpoch}',v[0],options,correct,v[5]));},Icons.add)
  ])));
