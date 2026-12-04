@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'radiology_online.dart';
+import 'radiology_invites.dart';
 import 'radiology_auth.dart';
 import 'radiology_theme.dart';
 import 'package:app_links/app_links.dart';
@@ -155,7 +156,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final navKey=GlobalKey<NavigatorState>();StreamSubscription<Uri>? links;String? lastLink;
  List<Map<String,dynamic>> scores=[];
  String? rawPack;
- @override void initState(){super.initState();load();if(widget.enableLinks){links=AppLinks().uriLinkStream.listen((uri){if(uri.scheme=='radiologytrivia'&&uri.host=='duel'&&uri.pathSegments.length==1&&uri.toString()!=lastLink){lastLink=uri.toString();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(initialInvite:uri.toString())));});}},onError:(_){ });}}
+ @override void initState(){super.initState();load();if(widget.enableLinks){links=AppLinks().uriLinkStream.listen((uri){if(parseInviteCode(uri.toString())!=null&&uri.toString()!=lastLink){lastLink=uri.toString();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(initialInvite:uri.toString())));});}},onError:(_){ });}}
  @override void dispose(){links?.cancel();super.dispose();}
  Future<void> load()async{
  final p=await SharedPreferences.getInstance();if(!mounted)return;

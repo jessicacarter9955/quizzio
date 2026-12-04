@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/main.dart';
 import 'package:wordweaver/radiology_online.dart';
+import 'package:wordweaver/radiology_invites.dart';
 import 'package:wordweaver/radiology_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -30,6 +31,7 @@ void main(){
   final icons=FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
   await icons.load();
  });
+ test('HTTPS invitation links round-trip and reject malformed codes',(){const code='group-11111111-1111-4111-8111-111111111111';expect(parseInviteCode(inviteLink(code)),code);expect(parseInviteCode('Join me!\n${inviteLink(code)}\nSee you!'),code);expect(parseInviteCode('radiologytrivia://duel/$code'),code);expect(parseInviteCode('https://evil.example/?code=$code'),isNull);expect(parseInviteCode('group-invalid'),isNull);});
  test('Excel question pack imports with matching schema',(){
  final workbook=xls.Excel.createExcel();
  final sheet=workbook['Questions'];
@@ -126,9 +128,9 @@ void main(){
   await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();await shot('30-my-challenges');
   await tester.enterText(find.widgetWithText(TextField,'Quiz title'),'Radiographic Anatomy');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
   await tap(find.byIcon(Icons.remove_circle_outline));await shot('31-create-group');
-  await tap(find.text('Create challenge & generate link'));expect(find.text('Share group link'),findsOneWidget);await shot('32-group-lobby');
+  await tap(find.text('Create challenge & generate link'));expect(find.text('Share group link'),findsOneWidget);expect(find.text(inviteLink('group-$mid')),findsOneWidget);await shot('32-group-lobby');
   await tester.enterText(find.widgetWithText(TextField,'Participant name (personal invitation)'),'Alex');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Generate personal invite'));expect(find.text('Invited • awaiting acceptance'),findsOneWidget);await shot('33-personal-invite');
-  host=false;await tester.pumpWidget(app('radiologytrivia://duel/invite-$iid'));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
+  host=false;await tester.pumpWidget(app(inviteLink('invite-$iid')));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
   await tap(find.text(pack[0]['option_a'].toString()));await tap(find.text(pack[1]['option_a'].toString()));expect(done,isTrue);await tap(find.text('Quiz leaderboard'));await shot('36-group-ranking');
   await tap(find.text('Back to challenges'));expect(find.text('Radiographic Anatomy'),findsOneWidget);await shot('37-challenge-history');await tester.pumpWidget(const SizedBox.shrink());client.close();
  });
