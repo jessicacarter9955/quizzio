@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'radiology_theme.dart';
 class RadiologyAuthLanding extends StatelessWidget {
  final String Function(String) t;final ValueChanged<String> onProvider;final VoidCallback onAlternative;final bool online;
  const RadiologyAuthLanding({super.key,required this.t,required this.onProvider,required this.onAlternative,this.online=false});
@@ -10,7 +9,7 @@ class RadiologyAuthLanding extends StatelessWidget {
  auth('apple',Icons.apple,Colors.black),auth('google',Icons.g_mobiledata,Colors.blue),auth('facebook',Icons.facebook,Colors.blue),
  const SizedBox(height:6),TextButton(onPressed:onAlternative,style:TextButton.styleFrom(minimumSize:const Size(0,48),padding:const EdgeInsets.symmetric(horizontal:10,vertical:10)),child:Text(online?'or sign in with email':t('phone'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w600))),
  const SizedBox(height:16),Text(online?'Online play requires a verified account.':t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe5edff),fontSize:12)),
- ])))));
+ ]))));
  })));
  Widget logoText(String label,double size)=>FittedBox(fit:BoxFit.scaleDown,child:Stack(alignment:Alignment.center,children:[
  for(int i=6;i>=1;i--)Transform.translate(offset:Offset(-i.toDouble()*.45,i.toDouble()*.9),child:Text(label,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,foreground:Paint()..style=PaintingStyle.stroke..strokeWidth=9..color=const Color(0xff124759)))),
