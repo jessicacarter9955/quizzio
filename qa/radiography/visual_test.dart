@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:excel/excel.dart' as xls;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -14,6 +16,15 @@ Future<void> capture(WidgetTester tester,String name) async {
  image.dispose();
 }
 void main(){
+ test('Excel question pack imports with matching schema',(){
+ final workbook=xls.Excel.createExcel();
+ final sheet=workbook['Questions'];
+ sheet.appendRow(['question_id','question','option_a','option_b','option_c','option_d','correct_option','explanation'].map((v)=>xls.TextCellValue(v)).toList());
+ sheet.appendRow(['example','What is the thigh bone?','Femur','Ulna','Radius','Tibia','A','Femur'].map((v)=>xls.TextCellValue(v)).toList());
+ final raw=xlsxToJson(workbook.encode()!);
+ final q=Q.fromJson(Map<String,dynamic>.from((jsonDecode(raw)['questions'] as List).single as Map));
+ expect(q.answer,0);expect(q.options.first,'Femur');
+ });
  testWidgets('Actual Flutter login, home, leaderboard and practice', (tester) async {
  SharedPreferences.setMockInitialValues({});
  tester.view.physicalSize=const Size(390,844);

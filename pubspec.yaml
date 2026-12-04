@@ -1,5 +1,5 @@
 name: wordweaver
-description: "Boost your language skills with our fun, customizable quiz app! Select your language pair and topics, then master new vocabulary through engaging quizzes, all while enjoying a sleek interface with dark mode and flag emojis."
+description: "Radiography study and quiz practice app."
 # This comment is added to trigger GitHub Actions workflow
 publish_to: "none"
 version: 1.0.0
@@ -17,6 +17,7 @@ dependencies:
   shared_preferences: ^2.0.0
   file_picker: '>=8.1.2'
   intl: ^0.20.2
+  excel: 4.0.6
   flutter_tts: ^3.8.0
   speech_to_text: ^7.3.0
   record: ^6.1.2

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:excel/excel.dart' as xls;
 
 void main() => runApp(const RadQuizApp());
 const pink=Color(0xffef6391);
@@ -42,10 +43,26 @@ const strings=<String,List<String>>{
  'level':['Level','Livello','Nivel','Niveau','Stufe'],
  'packs':['Question packs','Pacchetti domande','Paquetes de preguntas','Lots de questions','Fragenpakete'],
  'error':['Invalid question pack','Pacchetto non valido','Paquete no válido','Lot non valide','Ungültiges Fragenpaket'],
+ 'questions':['questions','domande','preguntas','questions','Fragen'],
  'saved':['Imported','Importato','Importado','Importé','Importiert'],
  'favorites':['Review incorrect answers','Ripassa gli errori','Repasar errores','Revoir les erreurs','Fehler wiederholen'],
  'none':['No incorrect answers yet','Nessun errore ancora','Aún sin errores','Aucune erreur','Noch keine Fehler'],
 };
+String xlsxToJson(List<int> bytes){
+ final table=xls.Excel.decodeBytes(bytes).tables['Questions'];
+ if(table==null||table.rows.length<2)throw const FormatException('Missing Questions sheet');
+ String cell(xls.Data? d){final v=d?.value;if(v is xls.FormulaCellValue)throw const FormatException('Formulas not supported');return v==null?'':v is xls.TextCellValue?v.value.toString():v.toString();}
+ final headers=table.rows.first.map(cell).toList();
+ const required=['question_id','question','option_a','option_b','option_c','option_d','correct_option'];
+ if(required.any((k)=>headers.where((h)=>h==k).length!=1))throw const FormatException('Invalid headers');
+ final rows=<Map<String,String>>[];
+ for(final row in table.rows.skip(1)){
+ final values=row.map(cell).toList();
+ if(values.every((v)=>v.trim().isEmpty))continue;
+ rows.add({for(int i=0;i<headers.length;i++)if(headers[i].isNotEmpty)headers[i]:i<values.length?values[i]:''});
+ }
+ return jsonEncode({'schema_version':1,'questions':rows});
+}
 class Q {
  final String id,question,explanation; final List<String> options; final int answer;
  const Q(this.id,this.question,this.options,this.answer,this.explanation);
@@ -95,10 +112,10 @@ class _RadQuizAppState extends State<RadQuizApp>{
  }
  Future<void> importPack(BuildContext c)async{
  try{
- final f=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
+ final f=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json','xlsx'],withData:true);
  if(f==null)return;final Uint8List? bytes=f.files.single.bytes;
  if(bytes==null)throw const FormatException('Missing bytes');
- final raw=utf8.decode(bytes);final qs=decodePack(raw);final p=await SharedPreferences.getInstance();
+ final raw=f.files.single.extension?.toLowerCase()=='xlsx'?xlsxToJson(bytes):utf8.decode(bytes);final qs=decodePack(raw);final p=await SharedPreferences.getInstance();
  await p.setString('rad.pack',raw);await p.remove('rad.wrong');
  if(!mounted)return;setState((){questions=qs;wrong=[];rawPack=raw;});
  if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('${t("saved")}: ${qs.length}')));
@@ -136,7 +153,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Text(t('play'),style:const TextStyle(color:pink,fontSize:27,fontWeight:FontWeight.w700)),Text(t('subtitle'),style:const TextStyle(color:Colors.grey,fontSize:16)),const SizedBox(height:40),
  level(1,'review',[pink,const Color(0xffef8b67)],Icons.menu_book_rounded,'📚',()=>start(c,false)),
  level(2,'exam',[blue,const Color(0xff00bdeb)],Icons.play_arrow_rounded,'🩻',()=>start(c,true)),
- level(3,'duel',[const Color(0xffa38ad7),const Color(0xfff7b7e7)],Icons.people_alt_outlined,'🏆',()=>showDialog<void>(context:c,builder:(d)=>AlertDialog(title:Text(t('duel')),content:Text(t('pending')),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:const Text('OK'))]))),
+ level(3,'duel',[const Color(0xffa38ad7),const Color(0xfff7b7e7)],Icons.people_alt_outlined,'🏆',()=>showDialog<void>(context:c,builder:(d)=>AlertDialog(title:Text(t('duel')),content:Text(t('pending')),actions:[TextButton(onPressed:()=>Navigator.pop(d),child:Text(MaterialLocalizations.of(d).okButtonLabel))]))),
  ]);
  Widget level(int n,String key,List<Color> colors,IconData icon,String art,VoidCallback onTap)=>Padding(padding:const EdgeInsets.only(bottom:55),child:Stack(clipBehavior:Clip.none,children:[
  Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Ink(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x26000000),offset:Offset(0,8),blurRadius:12)]),height:150,width:double.infinity,padding:const EdgeInsets.all(19),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("level")} $n',style:const TextStyle(color:Colors.white70,fontSize:15)),Text(t(key),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w600))])))),
@@ -152,7 +169,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  }
  Widget podium(int n,Color color,double size,bool active)=>Column(children:[if(n==1)Icon(Icons.workspace_premium,color:color,size:29),Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:2)),child:CircleAvatar(backgroundColor:mint,child:Icon(active?Icons.person:Icons.person_outline,color:color,size:size*.57))),Positioned(bottom:-9,child:CircleAvatar(radius:14,backgroundColor:color,child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:12))))]),const SizedBox(height:15),Text(active?t('you'):'—')]);
  Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('profile'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),const SizedBox(height:20),ListTile(title:Text(t('language')),leading:const Icon(Icons.language),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),ListTile(leading:const Icon(Icons.logout),title:Text(t('logout')),onTap:()=>setState((){signed=false;tab=2;}))]);
- Widget packs(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('packs'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),ListTile(title:Text('${questions.length} questions'),leading:const Icon(Icons.library_books)),FilledButton.icon(onPressed:()=>importPack(c),icon:const Icon(Icons.upload_file),label:Text('${t("import")} (JSON)'))]);
+ Widget packs(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('packs'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),ListTile(title:Text('${questions.length} ${t("questions")}'),leading:const Icon(Icons.library_books)),FilledButton.icon(onPressed:()=>importPack(c),icon:const Icon(Icons.upload_file),label:Text('${t("import")} (JSON / XLSX)'))]);
  Widget favorites(BuildContext c)=>ListView(padding:const EdgeInsets.all(24),children:[Text(t('favorites'),style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold)),if(wrong.isEmpty)Text(t('none'))else ...wrong.map((q)=>ListTile(title:Text(q.question))),if(wrong.isNotEmpty)FilledButton(onPressed:()=>start(c,false,subset:List.of(wrong)),child:Text(t('review')))]);
 }
 class QuizScreen extends StatefulWidget{
