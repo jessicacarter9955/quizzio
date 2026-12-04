@@ -11,6 +11,8 @@ import 'package:wordweaver/main.dart';
 Future<void> capture(WidgetTester tester,String name) async {
  final boundary=tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('capture')));
  final image=await boundary.toImage(pixelRatio:2);
+ final raw=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
+ for(final y in [0.35,0.65]){final row=(image.height*y).round();final offset=(row*image.width+6)*4;final red=raw.getUint8(offset),green=raw.getUint8(offset+1),blue=raw.getUint8(offset+2);expect(blue>red+90&&blue>green+60,isTrue,reason:'Blue background missing at $name y=$y: $red,$green,$blue');}
  final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
  await Directory('qa-output').create(recursive:true);
  await File('qa-output/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
