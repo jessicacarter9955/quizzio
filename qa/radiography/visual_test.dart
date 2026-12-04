@@ -52,7 +52,6 @@ void main(){
  Future<void> shot(String name)async{expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,name));}
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
- await tester.runAsync(() async {await precacheImage(const AssetImage('assets/images/radquiz_reference_avatars.jpg'),tester.element(find.byType(Scaffold).first));});
  await tester.pumpAndSettle();
  expect(find.text('RADIOLOGY'),findsWidgets);await shot('01-login');
  await tap(find.text('Continue with Apple'));await shot('02-home');
@@ -64,7 +63,7 @@ void main(){
  await tap(find.byTooltip('Save question'));
  expect(find.byTooltip('Remove saved question'),findsOneWidget);
  await tap(find.text('Femur'));expect(find.text('The femur is the thigh bone.'),findsOneWidget);await shot('05-review-feedback');
- await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));await shot('06-review-results');
+ await tap(find.text('Next'));await tap(find.text('Coronal'));expect(find.byIcon(Icons.cancel),findsOneWidget);await shot('38-wrong-feedback');await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));await shot('06-review-results');
  await tap(find.text('Back to home'));
  await tap(find.byTooltip('Saved questions'));expect(find.text(starter.first.question),findsOneWidget);await shot('07-saved-questions');
  await tap(find.text('Incorrect answers'));expect(find.text(starter[1].question),findsOneWidget);await shot('08-incorrect-answers');
@@ -83,12 +82,12 @@ void main(){
  await tap(find.text('Ulna'));await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));
  expect(find.text('Winner: Player 1'),findsOneWidget);await shot('19-competitive-results');
  await tap(find.text('Back to home'));await tap(find.byTooltip('Leaderboard'));await shot('20-leaderboard');
- await tap(find.byTooltip('Profile'));await shot('21-profile-history');await tap(find.text('Statistics'));await shot('25-statistics');expect(find.text('Most missed • 2'),findsOneWidget);await tap(find.text('Most missed • 2'));await shot('26-targeted-review-setup');await tester.pageBack();await tester.pumpAndSettle();await tester.pageBack();await tester.pumpAndSettle();
+ await tap(find.byTooltip('Profile'));await shot('21-profile-history');await tap(find.text('Statistics'));await shot('25-statistics');await tap(find.text('Memory & spaced repetition'));await shot('39-memory-stages');await tap(find.text('See all'));await shot('40-missed-page');await tester.pageBack();await tester.pumpAndSettle();await tester.scrollUntilVisible(find.text('Most missed • 2'),-180,scrollable:find.byType(Scrollable).first);expect(find.text('Most missed • 2'),findsOneWidget);await tap(find.text('Most missed • 2'));await shot('26-targeted-review-setup');await tester.pageBack();await tester.pumpAndSettle();await tester.pageBack();await tester.pumpAndSettle();
  await tap(find.byTooltip('Question packs'));await shot('22-question-bank');
  await tap(find.text('Create question'));await shot('23-question-editor');
  for(int i=0;i<5;i++){final f=find.byKey(ValueKey('editor-field-$i'));if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,100,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.enterText(f,['Test question','One','Two','Three','Four'][i]);await tester.pumpAndSettle();}
  await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
- await tap(find.text('Add to question bank'));expect(find.text('${defaultQuestions.length+1}'),findsOneWidget);await shot('24-question-created');await tap(find.byTooltip("Let's Play"));await tap(find.text('Competitive'));await tap(find.text('Online challenge'));expect(find.text('Continue with Apple'),findsOneWidget);await shot('27-online-sign-in');await tap(find.text('or sign in with email'));expect(find.text('Sign in with a real account to play online.'),findsOneWidget);await shot('28-email-sign-in');await tap(find.text('Create account'));expect(find.text('Create your account'),findsOneWidget);await shot('29-create-account');
+ await tap(find.text('Add to question bank'));expect(find.text('${defaultQuestions.length+1}'),findsOneWidget);await shot('24-question-created');await tap(find.text('My quizzes'));await shot('41-my-quizzes');await tap(find.text('Create quiz'));await tester.enterText(find.byType(TextField).first,'Anatomy practice');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.byType(CheckboxListTile).first);await shot('42-create-quiz');await tap(find.text('Save quiz'));await shot('43-created-quiz');await tester.pageBack();await tester.pumpAndSettle();await tap(find.byTooltip("Let's Play"));await tap(find.text('Competitive'));await tap(find.text('Online challenge'));expect(find.text('Continue with Apple'),findsOneWidget);await shot('27-online-sign-in');await tap(find.text('or sign in with email'));expect(find.text('Sign in with a real account to play online.'),findsOneWidget);await shot('28-email-sign-in');await tap(find.text('Create account'));expect(find.text('Create your account'),findsOneWidget);await shot('29-create-account');
  final prefs=await SharedPreferences.getInstance();
  expect(jsonDecode(prefs.getString('rad.bookmarks')!),hasLength(1));
  expect(jsonDecode(prefs.getString('rad.scores')!),hasLength(3));

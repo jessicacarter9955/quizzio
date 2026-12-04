@@ -6,7 +6,7 @@ from PIL import Image
 import os
 p=Path('qa-output')
 files=sorted(p.glob('*.png'))
-expected=37
+expected=43
 assert files,'Missing real captures'
 c=canvas.Canvas(str(p/'RadQuiz-visual-QA.pdf'),pagesize=A4)
 w,h=A4
@@ -21,7 +21,7 @@ c.showPage()
 for f in files:
  c.setFillColorRGB(.32,.39,.87);c.rect(0,h-76,w,76,fill=1,stroke=0)
  c.setFillColorRGB(1,1,1);c.setFont('Helvetica-Bold',18);c.drawString(35,h-35,f.stem.replace('-',' ').title())
- c.setFont('Helvetica',9);c.drawString(35,h-55,('Actual Flutter render / test API fixture | ' if int(f.stem.split('-')[0])>=30 else 'Actual Flutter widget render | ')+os.environ.get('GITHUB_SHA','local')[:12])
+ c.setFont('Helvetica',9);c.drawString(35,h-55,('Actual Flutter render / test API fixture | ' if 30<=int(f.stem.split('-')[0])<=37 else 'Actual Flutter widget render | ')+os.environ.get('GITHUB_SHA','local')[:12])
  im=Image.open(f);scale=min((w-70)/im.width,(h-125)/im.height)
  c.drawImage(ImageReader(im),(w-im.width*scale)/2,25,width=im.width*scale,height=im.height*scale)
  c.showPage()

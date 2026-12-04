@@ -1,0 +1,33 @@
+part of 'main.dart';
+List<Q> mergeQuestions(List<Q> current,List<Q> added){final seen=current.map((q)=>q.id).toSet();return [...current,...added.where((q)=>seen.add(q.id))];}
+class StudyQuiz{
+ final String id,title;final List<Q> questions;
+ const StudyQuiz(this.id,this.title,this.questions);
+ Map<String,dynamic> toJson()=>{'schema_version':1,'quiz_id':id,'quiz_title':title,'questions':questions.map((q)=>q.toJson()).toList()};
+ factory StudyQuiz.fromJson(Map<String,dynamic> v){final title=(v['quiz_title']??'').toString().trim();final id=(v['quiz_id']??'').toString().trim();final qs=(v['questions'] as List).map((e)=>Q.fromJson(Map<String,dynamic>.from(e as Map))).toList();if(title.isEmpty||title.length>100||id.isEmpty||qs.isEmpty||qs.length>100||qs.map((q)=>q.id).toSet().length!=qs.length)throw const FormatException('Invalid quiz');return StudyQuiz(id,title,qs);}
+}
+Future<void> shareStudyQuiz(BuildContext c,StudyQuiz quiz)async{try{final bytes=Uint8List.fromList(utf8.encode(jsonEncode(quiz.toJson())));final box=c.findRenderObject();await Share.shareXFiles([XFile.fromData(bytes,mimeType:'application/json')],fileNameOverrides:['radiology_quiz.json'],text:'Import this quiz in Radiology Trivia → My quizzes.',sharePositionOrigin:box is RenderBox?box.localToGlobal(Offset.zero)&box.size:null);}catch(_){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Unable to share quiz')));}}
+Widget pageControls(int page,int total,int size,ValueChanged<int> change){final count=(total/size).ceil().clamp(1,100000).toInt(),p=page.clamp(0,count-1).toInt();return Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[IconButton(tooltip:'Previous page',onPressed:p>0?()=>change(p-1):null,icon:const Icon(Icons.chevron_left,color:Colors.white)),Expanded(child:Text('Page ${p+1} of $count • $total items',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:12))),IconButton(tooltip:'Next page',onPressed:p+1<count?()=>change(p+1):null,icon:const Icon(Icons.chevron_right,color:Colors.white))]));}
+class QuizCollectionEditor extends StatefulWidget{
+ final List<Q> bank;final String Function(String) t;const QuizCollectionEditor({super.key,required this.bank,required this.t});
+ @override State<QuizCollectionEditor> createState()=>_QuizCollectionEditorState();
+}
+class _QuizCollectionEditorState extends State<QuizCollectionEditor>{
+ final title=TextEditingController(),search=TextEditingController();final selected=<Q>[];int page=0;
+ @override void dispose(){title.dispose();search.dispose();super.dispose();}
+ @override Widget build(BuildContext context){final query=search.text.toLowerCase();final filtered=widget.bank.where((q)=>q.question.toLowerCase().contains(query)||q.category.toLowerCase().contains(query)).toList();return Scaffold(appBar:AppBar(title:const Text('Create quiz')),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
+ const Text('Quiz name',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),const SizedBox(height:6),TextField(controller:title,maxLength:100,decoration:const InputDecoration(hintText:'e.g. Chest imaging revision',filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14))))),const SizedBox(height:12),
+ gradientPanel([Text('${selected.length} selected',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:22)),const Text('Select questions or create a new one.',style:TextStyle(color:Colors.white70)),for(final q in selected.take(3))Text('• ${q.question}',style:const TextStyle(color:Colors.white,fontSize:12))]),const SizedBox(height:12),
+ primaryAction('Add a new question',()async{final q=await Navigator.of(context).push<Q>(MaterialPageRoute(builder:(_)=>QuestionEditor(t:widget.t)));if(q!=null&&mounted&&selected.length<100)setState(()=>selected.add(q));},Icons.add),
+ const SizedBox(height:12),primaryAction('Save quiz',(){final name=title.text.trim();if(name.isEmpty||selected.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a quiz name and select at least one question.')));return;}Navigator.pop(context,StudyQuiz('quiz_${DateTime.now().microsecondsSinceEpoch}',name,List.of(selected)));},Icons.save),
+ const SizedBox(height:16),TextField(controller:search,onChanged:(_)=>setState(()=>page=0),decoration:const InputDecoration(hintText:'Search question bank',prefixIcon:Icon(Icons.search),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14))))),const SizedBox(height:12),
+ pageControls(page,filtered.length,8,(v)=>setState(()=>page=v)),for(final q in filtered.skip(page*8).take(8))Padding(padding:const EdgeInsets.only(bottom:8),child:panel([CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),subtitle:Text(q.category),value:selected.any((v)=>v.id==q.id),onChanged:(v)=>setState((){if(v==true&&selected.length<100){selected.add(q);}else if(v==false){selected.removeWhere((x)=>x.id==q.id);}}))])),if(selected.isNotEmpty)...[const SizedBox(height:12),const Text('Selected questions',style:TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold)),for(final q in selected)ListTile(textColor:Colors.white,iconColor:Colors.white,title:Text(q.question),trailing:IconButton(tooltip:'Remove',icon:const Icon(Icons.close),onPressed:()=>setState(()=>selected.remove(q))))]]))); }
+}
+class MissedReviewList extends StatefulWidget{
+ final List<Q> questions;final Map<String,Recall> recall;final String Function(String) t;final Future<void> Function(BuildContext,List<Q>) onPractice;
+ const MissedReviewList({super.key,required this.questions,required this.recall,required this.t,required this.onPractice});
+ @override State<MissedReviewList> createState()=>_MissedReviewListState();
+}
+class _MissedReviewListState extends State<MissedReviewList>{int page=0;
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:Text(widget.t('weak'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[primaryAction('Practice all missed questions',()=>widget.onPractice(c,widget.questions),Icons.refresh),const SizedBox(height:14),pageControls(page,widget.questions.length,10,(v)=>setState(()=>page=v)),for(final q in widget.questions.skip(page*10).take(10))Padding(padding:const EdgeInsets.only(bottom:10),child:panel([Text(q.question,style:const TextStyle(fontWeight:FontWeight.bold)),Text('${widget.recall[q.bookmarkKey]?.errors??0} errors • ${widget.recall[q.bookmarkKey]?.attempts??0} attempts'),Text(widget.t(widget.recall[q.bookmarkKey]?.category??'learning'),style:const TextStyle(color:blue))]))])));
+}
