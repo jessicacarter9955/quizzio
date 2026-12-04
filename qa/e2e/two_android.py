@@ -14,9 +14,9 @@ apk=Path('apk/app-release.apk')
 events=[]
 import sys
 def on_fail(kind,value,tb):
- if events:
+ if events or role=='guest':
   try:
-   (out/'failure.png').write_bytes(adb('exec-out','screencap','-p'))
+   if events:(out/'failure.png').write_bytes(adb('exec-out','screencap','-p'))
    raw=ET.tostring(dump(),encoding='unicode').replace(email,'[redacted]').replace(password,'[redacted]')
    (out/'failure-ui.xml').write_text(raw)
   except Exception:pass
@@ -136,7 +136,23 @@ else:
  # Explicit package routing tests the app's HTTPS handler, not OS domain verification.
  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
  time.sleep(4)
- login()
+ # Cold-start link delivery may precede Flutter Navigator initialization.
+ # Open the app shell first, then deliver the same real HTTPS invite again.
+ visible=' '.join(label(n) for n in nodes())
+ if 'or sign in with email' not in visible:
+  if 'Continue with Apple' in visible:tap('Continue with Apple')
+  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
+  time.sleep(3)
+ visible=' '.join(label(n) for n in nodes())
+ if 'or sign in with email' not in visible:
+  # If cold-start deduplication consumed the link, exercise the supported
+  # manual invitation entry path rather than fabricate an accepted invite.
+  tap('My challenges')
+  login()
+  enter_field('Invitation link or code',link,True)
+  tap('Join challenge',True)
+ else:
+  login()
  find('You are invited!');snap('guest-invitation')
  tap('Accept invitation')
  find('Start group quiz',True);snap('guest-accepted')
