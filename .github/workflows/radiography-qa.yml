@@ -31,14 +31,19 @@ jobs:
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos lib/main.dart qa/radiography/visual_test.dart
       - name: Capture actual Flutter screens
         run: flutter test qa/radiography/visual_test.dart --reporter expanded
-      - name: Build Android release
-        run: flutter build apk --release --target-platform android-arm64,android-x64
+      - name: PDF from actual captures
+        if: always()
+        run: |
+          pip install reportlab Pillow
+          python qa/radiography/report.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: radquiz-visual-evidence
           path: qa-output/
           if-no-files-found: warn
+      - name: Build Android release
+        run: flutter build apk --release --target-platform android-arm64,android-x64
       - uses: actions/upload-artifact@v4
         with:
           name: RadQuiz-Android
