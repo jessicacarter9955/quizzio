@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
-const _url='https://tvqoztynpxtvfpeanhfv.supabase.co';
-const _key="sb_publishable_Z0CDUW1cm0c3yAIIuv3ntw_sGtPPwZn";
+const _url=String.fromEnvironment('RADQUIZ_API_URL',defaultValue:'https://tvqoztynpxtvfpeanhfv.supabase.co');
+const _key=String.fromEnvironment('RADQUIZ_API_KEY',defaultValue:"sb_publishable_Z0CDUW1cm0c3yAIIuv3ntw_sGtPPwZn");
 class OnlineScreen extends StatefulWidget {
  final http.Client? testClient;final List<Map<String,dynamic>> questions;final String Function(String) t;final String? initialInvite;final Map<String,dynamic> Function()? exportProgress;final Future<void> Function(Map<String,dynamic>)? restoreProgress;
  const OnlineScreen({super.key,required this.questions,required this.t,this.initialInvite,this.exportProgress,this.restoreProgress,this.testClient});
