@@ -122,7 +122,9 @@ jobs:
           sudo apt-get install -y poppler-utils
           python -m pip install 'pixelrag[pdf]'
           pixelshot visual/RadQuiz-visual-QA.pdf --output pixelrag-tiles --dpi 150
-          test -n "$(find pixelrag-tiles -type f -name '*.png' -print -quit)"
+          test -e pixelrag-tiles/RadQuiz-visual-QA.png.tiles
+          test -n "$(find pixelrag-tiles -type f -size +0c -print -quit)"
+          ls -lR pixelrag-tiles
       - uses: actions/upload-artifact@v4
         with:
           name: radquiz-pixelrag-tiles
