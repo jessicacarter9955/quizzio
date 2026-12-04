@@ -21,7 +21,11 @@ begin
  if jsonb_typeof(payload->'questions') is distinct from 'array' or octet_length(payload::text)>250000 then raise exception 'Invalid pack';end if;
  n:=jsonb_array_length(payload->'questions');if n not between 1 and 100 then raise exception 'Invalid pack size';end if;
  for q in select value from jsonb_array_elements(payload->'questions') loop
- if jsonb_typeof(q->'question') is distinct from 'string' or length(q->>'question') not between 1 and 2000 or not coalesce(q->>'correct_option' in ('A','B','C','D'),false) or exists(select 1 from unnest(array['option_a','option_b','option_c','option_d']) as k where jsonb_typeof(q->k) is distinct from 'string' or length(q->>k) not between 1 and 1000) then raise exception 'Invalid question';end if;end loop;
+ if jsonb_typeof(q->'question') is distinct from 'string' or length(q->>'question') not between 1 and 2000 or not coalesce(q->>'correct_option' in ('A','B','C','D'),false) or exists(select 1 from unnest(array['option_a','option_b']) as k where jsonb_typeof(q->k) is distinct from 'string' or length(trim(q->>k)) not between 1 and 1000)
+ or exists(select 1 from unnest(array['option_c','option_d']) as k where q ? k and q->k <> 'null'::jsonb and (jsonb_typeof(q->k) is distinct from 'string' or length(trim(q->>k)) not between 1 and 1000))
+ or (q->>'option_d' is not null and q->>'option_c' is null)
+ or nullif(trim(q->>('option_'||lower(q->>'correct_option'))),'') is null
+ or (select count(*) from unnest(array['option_a','option_b','option_c','option_d']) as k where q->>k is not null) <> (select count(distinct lower(trim(q->>k))) from unnest(array['option_a','option_b','option_c','option_d']) as k where q->>k is not null) then raise exception 'Invalid question';end if;end loop;
  if (select count(*) from radiology_trivia.group_quizzes where host=u and created_at>now()-interval '1 hour')>=20 then raise exception 'Too many groups';end if;
  insert into radiology_trivia.group_quizzes(host,title,questions,seconds,capacity) values(u,coalesce(nullif(trim(payload->>'title'),''),'Radiology challenge'),payload->'questions',(payload->>'seconds')::int,coalesce((payload->>'capacity')::int,30)) returning * into m;
  insert into radiology_trivia.group_players(quiz_id,player) values(m.id,u);
@@ -40,7 +44,7 @@ begin
  if op='answer' then
  if t.done or t.started_at is null or (payload->>'index')::int is distinct from t.idx then raise exception 'Invalid turn';end if;
  ms:=greatest(0,floor(extract(epoch from stamp-t.started_at)*1000)::bigint);a:=(payload->>'choice')::int;
- if a is null or a not between -1 and 3 then raise exception 'Invalid answer';end if;
+ if a is null or a not between -1 and 3 or (a>=0 and nullif(trim(m.questions->t.idx->>('option_'||substring('abcd' from a+1 for 1))),'') is null) then raise exception 'Invalid answer';end if;
  update radiology_trivia.group_players set idx=idx+1,started_at=null,score=score+case when ms<=m.seconds*1000 and a>=0 and (m.questions->t.idx->>'correct_option')=substring('ABCD' from a+1 for 1) then 1 else 0 end,elapsed_ms=elapsed_ms+case when a=-1 then m.seconds*1000 else least(ms,m.seconds*1000) end,done=(idx+1=n) where quiz_id=mid and player=u returning * into t;
  elsif op='question' and not t.done then
  if t.started_at is null then update radiology_trivia.group_players set started_at=stamp where quiz_id=mid and player=u returning * into t;end if;
