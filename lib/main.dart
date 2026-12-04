@@ -12,6 +12,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:excel/excel.dart' as xls;
+part 'radiology_question_bank.dart';
 
 void main() => runApp(const RadQuizApp(enableLinks:true));
 const pink=Color(0xffef6391);
@@ -151,7 +152,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  String lang='en';
  bool signed=false;
  int tab=2,period=0;
- List<Q> questions=[...starter],wrong=[],bookmarks=[];
+ List<Q> questions=[...defaultQuestions],wrong=[],bookmarks=[];
  int libraryTab=0;
  Map<String,Recall> recall={};
  final navKey=GlobalKey<NavigatorState>();StreamSubscription<Uri>? links;String? lastLink;
@@ -164,7 +165,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  setState((){
  lang=langs.containsKey(p.getString('rad.locale'))?p.getString('rad.locale')!:'en';
  rawPack=p.getString('rad.pack');
- try{if(rawPack!=null)questions=decodePack(rawPack!);}catch(_){}
+ try{if(rawPack!=null){final old=decodePack(rawPack!);final ids=old.map((q)=>q.id).toSet();questions=[...old,...defaultQuestions.where((q)=>!ids.contains(q.id))];}}catch(_){}
  try{scores=(jsonDecode(p.getString('rad.scores')??'[]') as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();}catch(_){}
  try{final rows=jsonDecode(p.getString('rad.recall')??'{}') as Map;recall=rows.map((k,v)=>MapEntry(k.toString(),Recall.fromJson(Map<String,dynamic>.from(v as Map))));}catch(_){}
  final ids=p.getStringList('rad.wrong')??[];wrong=questions.where((q)=>ids.contains(q.id)).toList();
@@ -350,7 +351,7 @@ class _SetupScreenState extends State<SetupScreen>{
  pageTitle(t(widget.mode),Icons.tune),gradientPanel([Text(t(widget.mode+'desc'),style:const TextStyle(color:Colors.white,fontSize:16,height:1.5))]),
  const SizedBox(height:22),panel([Text(t('count'),style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:8),
  Row(children:[IconButton(onPressed:count>1?()=>setState(()=>count--):null,icon:const Icon(Icons.remove_circle_outline)),Expanded(child:Text('$count / ${widget.available}',textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),IconButton(onPressed:count<widget.available?()=>setState(()=>count++):null,icon:const Icon(Icons.add_circle_outline))]),
- TextButton(onPressed:()=>setState(()=>count=widget.available),child:Text(t('allquestions')))]),
+ Wrap(spacing:8,children:[for(final n in [3,10,20,50])if(n<=widget.available)ChoiceChip(label:Text('$n questions'),selected:count==n,onSelected:(_)=>setState(()=>count=n)),TextButton(onPressed:()=>setState(()=>count=widget.available),child:Text(t('allquestions')))])]),
  const SizedBox(height:16),panel([SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(t('timed')),value:timed,onChanged:widget.mode=='duel'?null:(v)=>setState(()=>timed=v)),
  if(timed)...[Text(t('perquestion'),style:const TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:10),
  Row(children:[IconButton(tooltip:'-5 s',onPressed:seconds>5?()=>setState(()=>seconds-=5):null,icon:const Icon(Icons.remove_circle_outline,color:blue)),Expanded(child:Text('$seconds sec',key:const ValueKey('configured-seconds'),textAlign:TextAlign.center,style:const TextStyle(fontSize:30,fontWeight:FontWeight.bold,color:blue))),IconButton(tooltip:'+5 s',onPressed:seconds<300?()=>setState(()=>seconds+=5):null,icon:const Icon(Icons.add_circle_outline,color:blue))]),
