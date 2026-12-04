@@ -38,7 +38,7 @@ void main(){
  tester.view.physicalSize=const Size(390,844);
  tester.view.devicePixelRatio=1;
  addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
- Future<void> tap(Finder f)async{await tester.ensureVisible(f);await tester.tap(f);await tester.pumpAndSettle();}
+ Future<void> tap(Finder f)async{if(f.evaluate().isEmpty){await tester.scrollUntilVisible(f,180,scrollable:find.byType(Scrollable).first);}await tester.ensureVisible(f);await tester.tap(f);await tester.pumpAndSettle();}
  Future<void> shot(String name)async{expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,name));}
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
@@ -76,7 +76,7 @@ void main(){
  await tap(find.byTooltip('Profile'));await shot('21-profile-history');
  await tap(find.byTooltip('Question packs'));await shot('22-question-bank');
  await tap(find.text('Create question'));await shot('23-question-editor');
- for(int i=0;i<5;i++){await tester.enterText(find.byType(TextField).at(i),['Test question','One','Two','Three','Four'][i]);}
+ for(int i=0;i<5;i++){final f=find.byKey(ValueKey('editor-field-$i'));if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,100,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.enterText(f,['Test question','One','Two','Three','Four'][i]);await tester.pumpAndSettle();}
  await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
  await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');
  final prefs=await SharedPreferences.getInstance();

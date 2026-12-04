@@ -20,6 +20,7 @@ def tap(label):
    _,_,x,y=min(matches)
    adb('shell','input','tap',str(x),str(y));time.sleep(2);return
   (out/('missing-'+re.sub(r'[^a-zA-Z0-9]','_',label)+'.xml')).write_bytes(raw)
+  adb('shell','input','swipe','500','1750','500','650','400')
   time.sleep(1)
  raise AssertionError('Visible control not found: '+label)
 adb('install','-r','apk/app-release.apk')

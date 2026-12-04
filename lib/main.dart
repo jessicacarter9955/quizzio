@@ -319,7 +319,7 @@ class _QuestionEditorState extends State<QuestionEditor>{
  @override void dispose(){for(final f in fields){f.dispose();}super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(t('create'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
  pageTitle(t('create'),Icons.edit_note),
- for(int i=0;i<6;i++)Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:fields[i],maxLines:i==0||i==5?3:1,decoration:InputDecoration(labelText:i==0?t('question'):i==5?t('explanation'):'${t('option')} ${['A','B','C','D'][i-1]}',filled:true,fillColor:mint,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
+ for(int i=0;i<6;i++)Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(key:ValueKey('editor-field-$i'),controller:fields[i],maxLines:i==0||i==5?3:1,decoration:InputDecoration(labelText:i==0?t('question'):i==5?t('explanation'):'${t('option')} ${['A','B','C','D'][i-1]}',filled:true,fillColor:mint,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
  Text(t('correct'),style:const TextStyle(fontWeight:FontWeight.w600)),Wrap(spacing:8,children:List.generate(4,(i)=>ChoiceChip(label:Text(['A','B','C','D'][i]),selected:correct==i,onSelected:(_)=>setState(()=>correct=i)))),
  if(error!=null)Text(error!,style:const TextStyle(color:Colors.red)),
  const SizedBox(height:16),primaryAction(t('add'),(){final v=fields.map((f)=>f.text.trim()).toList();if(v.take(5).any((x)=>x.isEmpty)||v.sublist(1,5).toSet().length!=4){setState(()=>error=t('invalid'));return;}Navigator.pop(context,Q('local_${DateTime.now().microsecondsSinceEpoch}',v[0],v.sublist(1,5),correct,v[5]));},Icons.add)
@@ -363,6 +363,7 @@ class _QuizScreenState extends State<QuizScreen>{
  @override Widget build(BuildContext context){
  final q=widget.qs[index];final selected=answers[player][index];final white=finished||handoff;
  return Scaffold(backgroundColor:white?Colors.white:const Color(0xff5366de),
+ bottomNavigationBar:finished?SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(24,8,24,12),child:primaryAction(t('back'),()=>Navigator.pop(context),Icons.home_outlined))):null,
  appBar:AppBar(backgroundColor:white?Colors.white:const Color(0xff388fe8),foregroundColor:white?Colors.black:Colors.white,title:Text(t(finished?'results':mode)),actions:[if(!white)IconButton(tooltip:t(widget.isSaved(q)?'unsave':'save'),onPressed:()=>bookmark(q),icon:Icon(widget.isSaved(q)?Icons.bookmark:Icons.bookmark_border))]),
  body:DecoratedBox(decoration:BoxDecoration(gradient:white?null:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff388fe8),Color(0xff5863d8)])),child:SafeArea(child:handoff?ListView(padding:const EdgeInsets.all(24),children:[
  const SizedBox(height:65),const Icon(Icons.people_alt_rounded,size:90,color:blue),const SizedBox(height:24),Text(t('handoff'),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold,color:pink)),const SizedBox(height:24),primaryAction(t('ready'),()=>setState((){player=1;index=0;handoff=false;beginQuestion();}),Icons.play_arrow_rounded)
@@ -393,7 +394,7 @@ class _QuizScreenState extends State<QuizScreen>{
  Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff147b65),fontWeight:FontWeight.w600)),
  if(e.value.explanation.isNotEmpty)Text(e.value.explanation)
  ]))),
- primaryAction(t('back'),()=>Navigator.pop(context),Icons.home_outlined)
+ const SizedBox(height:8)
  ]);
  }
 }
