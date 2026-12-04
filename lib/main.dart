@@ -299,9 +299,12 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final pct=attempts==0?0:((attempts-errors)*100/attempts).round();
  final categories=['new','learning','developing','consolidating','retained'];
  final topics=questions.map((q)=>q.category).toSet().toList();
+ final recent=scores.reversed.take(10).toList().reversed.toList();
+ final totals=scores.fold<int>(0,(n,v)=>n+((v['total'] as num?)?.toInt()??0));
+ final points=scores.fold<int>(0,(n,v)=>n+((v['score'] as num?)?.toInt()??0));
  return ListView(padding:const EdgeInsets.fromLTRB(24,18,24,24),children:[
  gradientPanel([Text(t('accuracy'),style:const TextStyle(color:Colors.white70)),Text('$pct%',style:const TextStyle(color:Colors.white,fontSize:42,fontWeight:FontWeight.bold)),Text('$attempts ${t('attempts')} • $errors ${t('errors')}',style:const TextStyle(color:Colors.white))]),
- const SizedBox(height:22),Text(t('smart'),style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w600)),
+ const SizedBox(height:14),panel([Text(t('stats'),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),const SizedBox(height:8),Text('${scores.length} sessions • $points/$totals correct'),Text('${active.length}/${questions.length} questions practiced'),Text('${dueQuestions.length} due • ${active.where((v)=>v.category=="retained").length} retained'),const SizedBox(height:12),if(recent.isNotEmpty)...[const Text('Last 10 sessions',style:TextStyle(fontWeight:FontWeight.w600)),const SizedBox(height:8),SizedBox(height:100,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[for(final v in recent)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[Text('${((v['score'] as num)*100/(v['total'] as num)).round()}%',style:const TextStyle(fontSize:10)),const SizedBox(height:3),Container(height:((v['score'] as num)/(v['total'] as num)*65).clamp(2,65).toDouble(),decoration:BoxDecoration(color:blue,borderRadius:BorderRadius.circular(4)))])))]))]]),const SizedBox(height:22),Text(t('smart'),style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w600)),
  const SizedBox(height:12),primaryAction('${t('due')} • ${dueQuestions.length}',dueQuestions.isEmpty?null:()async{await start(c,false,subset:dueQuestions);if(c.mounted)refresh((){});},Icons.schedule),
  const SizedBox(height:10),primaryAction('${t('weak')} • ${missedQuestions.length}',missedQuestions.isEmpty?null:()async{await start(c,false,subset:missedQuestions);if(c.mounted)refresh((){});},Icons.refresh),
  const SizedBox(height:20),
