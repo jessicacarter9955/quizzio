@@ -33,6 +33,7 @@ void main(){
  final q=Q.fromJson(Map<String,dynamic>.from((jsonDecode(raw)['questions'] as List).single as Map));
  expect(q.answer,0);expect(q.options.first,'Femur');
  });
+ test('Spaced recall does not advance on massed correct repetitions',(){final t=DateTime(2026,1,1);var v=Recall.fresh(t).record(false,t);expect(v.errors,1);expect(v.due,t.add(const Duration(minutes:10)));v=v.record(true,t.add(const Duration(minutes:1)));expect(v.stage,0);v=v.record(true,t.add(const Duration(minutes:10)));expect(v.stage,1);v=v.record(true,t.add(const Duration(minutes:11)));expect(v.stage,1);v=v.record(true,t.add(const Duration(days:2)));expect(v.stage,2);v=v.record(false,t.add(const Duration(days:3)));expect(v.stage,0);expect(v.errors,2);expect(v.attempts,6);});
  testWidgets('All real Radiology Trivia flows and persistence', (tester) async {
  SharedPreferences.setMockInitialValues({});
  tester.view.physicalSize=const Size(390,844);
@@ -73,12 +74,12 @@ void main(){
  await tap(find.text('Ulna'));await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));
  expect(find.text('Winner: Player 1'),findsOneWidget);await shot('19-competitive-results');
  await tap(find.text('Back to home'));await tap(find.byTooltip('Leaderboard'));await shot('20-leaderboard');
- await tap(find.byTooltip('Profile'));await shot('21-profile-history');
+ await tap(find.byTooltip('Profile'));await shot('21-profile-history');await tap(find.text('Statistics'));await shot('25-statistics');expect(find.text('Most missed • 2'),findsOneWidget);await tap(find.text('Most missed • 2'));await shot('26-targeted-review-setup');await tester.pageBack();await tester.pumpAndSettle();await tester.pageBack();await tester.pumpAndSettle();
  await tap(find.byTooltip('Question packs'));await shot('22-question-bank');
  await tap(find.text('Create question'));await shot('23-question-editor');
  for(int i=0;i<5;i++){final f=find.byKey(ValueKey('editor-field-$i'));if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,100,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.enterText(f,['Test question','One','Two','Three','Four'][i]);await tester.pumpAndSettle();}
  await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
- await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');
+ await tap(find.text('Add to question bank'));expect(find.text('4'),findsOneWidget);await shot('24-question-created');await tap(find.byTooltip("Let's Play"));await tap(find.text('Competitive'));await tap(find.text('Online challenge'));await shot('27-online-sign-in');await tester.pageBack();await tester.pumpAndSettle();await tester.pageBack();await tester.pumpAndSettle();
  final prefs=await SharedPreferences.getInstance();
  expect(jsonDecode(prefs.getString('rad.bookmarks')!),hasLength(1));
  expect(jsonDecode(prefs.getString('rad.scores')!),hasLength(3));

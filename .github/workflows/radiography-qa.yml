@@ -2,7 +2,7 @@ name: RadQuiz build and visual QA
 on:
   push:
     branches: [feat/radiography-trivia]
-    paths: ['lib/main.dart','qa/radiography/**','.github/workflows/radiography-qa.yml','pubspec.yaml','assets/images/radquiz_reference_*','docs/radiography-trivia/references/**']
+    paths: ['lib/main.dart','lib/radiology_online.dart','qa/radiography/**','.github/workflows/radiography-qa.yml','pubspec.yaml','assets/images/radquiz_reference_*','docs/radiography-trivia/references/**']
   workflow_dispatch:
 permissions:
   contents: read
