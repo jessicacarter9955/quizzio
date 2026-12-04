@@ -1,0 +1,100 @@
+name: Radiology two Android emulator E2E
+on:
+  push:
+    branches: [feat/radiography-trivia]
+    paths: ['qa/e2e/two_android.py','.github/workflows/radiology-two-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: radiology-real-backend-qa
+  cancel-in-progress: false
+jobs:
+  credentials:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require two dedicated confirmed QA accounts
+        env:
+          HOST_EMAIL: ${{ secrets.RADQUIZ_E2E_HOST_EMAIL }}
+          HOST_PASSWORD: ${{ secrets.RADQUIZ_E2E_HOST_PASSWORD }}
+          GUEST_EMAIL: ${{ secrets.RADQUIZ_E2E_GUEST_EMAIL }}
+          GUEST_PASSWORD: ${{ secrets.RADQUIZ_E2E_GUEST_PASSWORD }}
+        run: |
+          test -n "$HOST_EMAIL" && test -n "$HOST_PASSWORD" && test -n "$GUEST_EMAIL" && test -n "$GUEST_PASSWORD" && test "$HOST_EMAIL" != "$GUEST_EMAIL" || { echo "::error::Configure two distinct, confirmed QA accounts in repository secrets before running."; exit 1; }
+  host:
+    needs: credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RadQuiz-Android
+          run-id: 47346421309
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_ROLE: host
+          QA_EMAIL: ${{ secrets.RADQUIZ_E2E_HOST_EMAIL }}
+          QA_PASSWORD: ${{ secrets.RADQUIZ_E2E_HOST_PASSWORD }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 qa/e2e/two_android.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-host
+          path: e2e-evidence/
+          retention-days: 1
+  guest:
+    needs: host
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RadQuiz-Android
+          run-id: 47346421309
+          github-token: ${{ github.token }}
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-host
+          path: handoff
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_ROLE: guest
+          QA_EMAIL: ${{ secrets.RADQUIZ_E2E_GUEST_EMAIL }}
+          QA_PASSWORD: ${{ secrets.RADQUIZ_E2E_GUEST_PASSWORD }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 qa/e2e/two_android.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-guest
+          path: e2e-evidence/
+          retention-days: 1

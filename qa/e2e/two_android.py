@@ -1,0 +1,114 @@
+"""Two independent AOSP emulator sessions, release APK, real Supabase authentication.
+Never records the login form or writes credential values to evidence."""
+import hashlib,json,os,re,subprocess as sp,time
+from pathlib import Path
+from xml.etree import ElementTree as ET
+role=os.environ['QA_ROLE']
+out=Path('e2e-evidence');out.mkdir(exist_ok=True)
+email=os.environ['QA_EMAIL'];password=os.environ['QA_PASSWORD']
+assert email and password,'Missing dedicated QA credentials'
+# adb input text supports simple test-account passwords without shell escaping.
+assert re.fullmatch(r'[A-Za-z0-9._+@%-]+',email) and re.fullmatch(r'[A-Za-z0-9]+',password),'Use dedicated QA account with alphanumeric password'
+pkg='dev.radquiz.preview'
+apk=Path('apk/app-release.apk')
+events=[]
+def adb(*args):
+ p=sp.run(['adb',*args],capture_output=True,timeout=45)
+ if p.returncode:raise RuntimeError('ADB operation failed: '+args[0])
+ return p.stdout
+def dump():
+ for _ in range(3):
+  try:
+   adb('shell','uiautomator','dump','/sdcard/qa.xml')
+   return ET.fromstring(adb('shell','cat','/sdcard/qa.xml'))
+  except (ET.ParseError,RuntimeError):time.sleep(.5)
+ raise AssertionError('No valid UI hierarchy')
+def nodes():
+ return list(dump().iter('node'))
+def label(n):return ' '.join((n.get('text',''),n.get('content-desc',''))).strip()
+def bounds(n):
+ b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+ return b if len(b)==4 and b[2]>b[0] and b[3]>b[1] else None
+def click(n):
+ x,y,x2,y2=bounds(n)
+ adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2));time.sleep(.7)
+def swipe(up=True):
+ adb('shell','input','swipe','390','1370' if up else '520','390','520' if up else '1370','400');time.sleep(.4)
+def find(text,scroll=False,exact=False):
+ for i in range(10 if scroll else 6):
+  matches=[n for n in nodes() if bounds(n) and (label(n).casefold()==text.casefold() if exact else text.casefold() in label(n).casefold())]
+  if matches:
+   return min(matches,key=lambda n:(n.get('clickable')!='true',(bounds(n)[2]-bounds(n)[0])*(bounds(n)[3]-bounds(n)[1])))
+  if scroll:swipe(i<5)
+  time.sleep(.5)
+ raise AssertionError('Control missing: '+text)
+def tap(text,scroll=False,exact=False):click(find(text,scroll,exact))
+def enter_field(text,value,scroll=False):
+ if scroll:find(text,True)
+ fields=[n for n in nodes() if n.get('class')=='android.widget.EditText' and bounds(n)]
+ matching=[n for n in fields if text.casefold() in label(n).casefold()]
+ if not matching:
+  if len(fields)==1:matching=fields
+  else:raise AssertionError('Cannot identify field: '+text)
+ click(matching[0]);adb('shell','input','text',value)
+ adb('shell','input','keyevent','4');time.sleep(.5)
+def snap(name):
+ # Only called after login, with dedicated QA account labels.
+ (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+ events.append(name);(out/'journey.json').write_text(json.dumps(events,indent=2))
+ print(name,flush=True)
+def login():
+ tap('or sign in with email')
+ fields=[n for n in nodes() if n.get('class')=='android.widget.EditText' and bounds(n)]
+ assert len(fields)>=2,'Login fields not visible'
+ click(fields[0]);adb('shell','input','text',email);adb('shell','input','keyevent','4')
+ fields=[n for n in nodes() if n.get('class')=='android.widget.EditText' and bounds(n)]
+ click(fields[1]);adb('shell','input','text',password);adb('shell','input','keyevent','4')
+ tap('Sign in',exact=True)
+ time.sleep(2)
+def answers(options):
+ tap('Start group quiz',True)
+ for i,answer in enumerate(options):
+  tap(answer,True,True)
+  if i<len(options)-1:time.sleep(.5)
+ find('Quiz leaderboard',True)
+ snap(role+'-ranking')
+def evidence():
+ return ' '.join(label(n) for n in nodes())
+adb('shell','wm','size','780x1688');adb('shell','wm','density','320')
+adb('install','-r',str(apk))
+(out/'apk-sha256.txt').write_text(hashlib.sha256(apk.read_bytes()).hexdigest())
+if role=='host':
+ adb('shell','am','start','-W','-n',pkg+'/com.example.quizvocab2.MainActivity')
+ time.sleep(4)
+ tap('Continue with Apple')
+ tap('My challenges')
+ login()
+ find('My challenges');snap('host-my-challenges')
+ enter_field('Quiz title','QA-Radiology-'+os.environ['GITHUB_RUN_ID'],True)
+ tap('Create challenge & generate link',True)
+ find('Share group link',True)
+ snap('host-created')
+ match=re.search(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',evidence())
+ assert match,'Real generated HTTPS invitation not visible'
+ link=match.group(0)
+ (out/'handoff.json').write_text(json.dumps({'link':link}))
+ answers(['Femur','Sagittal','Pectoral girdle'])
+ find('3/3',True)
+else:
+ link=json.loads(Path('handoff/handoff.json').read_text())['link']
+ assert re.fullmatch(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',link)
+ # Explicit package routing tests the app's HTTPS handler, not OS domain verification.
+ adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
+ time.sleep(4)
+ login()
+ find('You are invited!');snap('guest-invitation')
+ tap('Accept invitation')
+ find('Start group quiz',True);snap('guest-accepted')
+ answers(['Femur','Coronal','Patella'])
+ find('#1',True)
+ find('#2',True)
+ # Real host and guest scores must both be displayed.
+ find('3/3',True);find('1/3',True)
+ snap('guest-final-ranking')
+ print('PASS: independent Android guest accepted the real host invitation and both scores appeared',flush=True)
