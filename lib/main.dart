@@ -157,7 +157,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  ]);
  Widget level(int n,String key,List<Color> colors,IconData icon,String art,VoidCallback onTap)=>Padding(padding:const EdgeInsets.only(bottom:55),child:Stack(clipBehavior:Clip.none,children:[
  Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Ink(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x26000000),offset:Offset(0,8),blurRadius:12)]),height:150,width:double.infinity,padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("level")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))])))),
- Positioned(top:-31,right:20,child:IgnorePointer(child:Text(art,style:const TextStyle(fontSize:67))))]));
+ Positioned(top:-32,right:16,child:IgnorePointer(child:SizedBox(width:86,height:83,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget rank(){
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2|| (period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
@@ -184,4 +184,47 @@ class _QuizScreenState extends State<QuizScreen>{
  final q=widget.qs[index];final selected=answers[index];final score=answers.entries.where((e)=>widget.qs[e.key].answer==e.value).length;
  return Scaffold(backgroundColor:finished?Colors.white:const Color(0xff5366de),appBar:AppBar(backgroundColor:finished?Colors.white:const Color(0xff388fe8),foregroundColor:finished?Colors.black:Colors.white,title:Text(t(widget.exam?'exam':'review'))),body:DecoratedBox(decoration:BoxDecoration(gradient:finished?null:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff388fe8),Color(0xff5863d8)])),child:SafeArea(child:Padding(padding:const EdgeInsets.all(24),child:finished?ListView(children:[Text('${t("score")}: $score / ${widget.qs.length}',style:const TextStyle(fontSize:28,fontWeight:FontWeight.bold)),...widget.qs.asMap().entries.map((e)=>ListTile(title:Text(e.value.question),subtitle:Text('${t("correct")}: ${e.value.options[e.value.answer]}\n${e.value.explanation}'),leading:Icon(answers[e.key]==e.value.answer?Icons.check_circle:Icons.cancel,color:answers[e.key]==e.value.answer?Colors.green:Colors.red))),FilledButton(onPressed:()=>Navigator.pop(context,{'score':score,'wrong':widget.qs.asMap().entries.where((e)=>answers[e.key]!=e.value.answer).map((e)=>e.value).toList()}),child:Text(t('back')))]):ListView(children:[LinearProgressIndicator(value:(index+1)/widget.qs.length),const SizedBox(height:20),Text('${index+1} / ${widget.qs.length}',style:const TextStyle(color:Colors.white70,fontSize:14)),const SizedBox(height:12),Text(q.question,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:20),...List.generate(4,(i)=>Padding(padding:const EdgeInsets.only(bottom:12),child:OutlinedButton(onPressed:!widget.exam&&selected!=null?null:()=>setState(()=>answers[index]=i),style:OutlinedButton.styleFrom(backgroundColor:!widget.exam&&selected!=null&&i==q.answer?const Color(0xffd5c51b):selected==i?(!widget.exam?Colors.red.shade100:Colors.blue.shade100):Colors.white,disabledBackgroundColor:!widget.exam&&selected!=null&&i==q.answer?const Color(0xffd5c51b):Colors.white,foregroundColor:blue,disabledForegroundColor:blue,side:BorderSide.none,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),padding:const EdgeInsets.all(18)),child:Text(q.options[i])))),if(!widget.exam&&selected!=null)Text(q.explanation,style:const TextStyle(color:Colors.white)),const SizedBox(height:18),FilledButton(onPressed:selected==null?null:()=>setState((){if(index==widget.qs.length-1){finished=true;}else{index++;}}),style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:blue,disabledBackgroundColor:Colors.white38),child:Text(t(index==widget.qs.length-1?'finish':'next')))])))));
  }
+}
+
+class RadCardArt extends CustomPainter {
+ final int kind;
+ RadCardArt(this.kind);
+ @override void paint(Canvas canvas, Size size) {
+  canvas.save();canvas.scale(size.width/86,size.height/83);
+  final shadow=Paint()..color=const Color(0x33000000)..maskFilter=const MaskFilter.blur(BlurStyle.normal,4);
+  canvas.drawOval(const Rect.fromLTWH(8,67,70,10),shadow);
+  void box(Rect rect, Color a,Color b,double radius){
+   canvas.drawRRect(RRect.fromRectAndRadius(rect,Radius.circular(radius)),Paint()..shader=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[a,b]).createShader(rect));
+  }
+  if(kind==1){
+   for(int i=0;i<3;i++){
+    canvas.save();canvas.translate(42,59-i*17.0);canvas.rotate(i.isEven?-.10:.12);
+    final col=[const Color(0xff16c6df),const Color(0xffffb72b),const Color(0xfff45a91)][i];
+    box(const Rect.fromLTWH(-30,-9,60,19),col,const Color(0xff263c7a),4);
+    box(const Rect.fromLTWH(-25,-5,49,10),const Color(0xfffffff0),const Color(0xffded8cb),2);
+    canvas.drawLine(const Offset(-20,-1),const Offset(20,-1),Paint()..color=const Color(0xffc2b9ae)..strokeWidth=1);
+    canvas.restore();
+   }
+  } else if(kind==2){
+   canvas.save();canvas.translate(43,38);canvas.rotate(.15);
+   box(const Rect.fromLTWH(-28,-33,56,66),const Color(0xffb7e5ff),const Color(0xff29438a),7);
+   box(const Rect.fromLTWH(-23,-28,46,56),const Color(0xff314978),const Color(0xff12203a),4);
+   final bone=Paint()..color=const Color(0xffd7efff)..strokeWidth=3.0..strokeCap=StrokeCap.round;
+   canvas.drawLine(const Offset(0,-20),const Offset(0,21),bone);
+   for(int i=0;i<5;i++){
+    double y=-17+i*7.0;
+    for(final d in [-1,1]){final path=Path()..moveTo(0,y)..quadraticBezierTo(16.0*d,y-7,18.0*d,y+1)..quadraticBezierTo(17.0*d,y+6,3.0*d,y+7);canvas.drawPath(path,Paint()..color=const Color(0xffb2ddfb)..style=PaintingStyle.stroke..strokeWidth=2);}
+   }canvas.restore();
+  } else {
+   final gold=Paint()..shader=const LinearGradient(colors:[Color(0xfffff193),Color(0xfff1a111)]).createShader(const Rect.fromLTWH(10,8,66,65));
+   for(final d in [-1,1]){
+    final p=Path()..moveTo(43+20.0*d,18)..cubicTo(43+41.0*d,13,43+37.0*d,43,43+12.0*d,43);
+    canvas.drawPath(p,Paint()..color=const Color(0xffe6a51a)..style=PaintingStyle.stroke..strokeWidth=7);
+   }
+   final cup=Path()..moveTo(18,10)..lineTo(68,10)..lineTo(64,31)..quadraticBezierTo(60,49,47,50)..lineTo(47,64)..lineTo(61,67)..lineTo(61,73)..lineTo(25,73)..lineTo(25,67)..lineTo(39,64)..lineTo(39,50)..quadraticBezierTo(25,49,22,31)..close();
+   canvas.drawPath(cup,gold);canvas.drawCircle(const Offset(43,28),10,Paint()..color=const Color(0xffffe485));canvas.drawCircle(const Offset(43,28),5,Paint()..color=const Color(0xfff3b326));
+  }
+  canvas.restore();
+ }
+ @override bool shouldRepaint(covariant RadCardArt oldDelegate)=>oldDelegate.kind!=kind;
 }
