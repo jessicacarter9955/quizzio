@@ -126,13 +126,13 @@ void main(){
   Future<void> tap(Finder f)async{if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,180,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.pumpAndSettle();await tester.tap(f);await tester.pumpAndSettle();}
   Future<void> shot(String n)async{expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,n));}
   Future<void> login()async{await tap(find.text('or sign in with email'));await tester.enterText(find.byType(TextField).first,'qa@example.com');await tester.enterText(find.byType(TextField).at(1),'widget-test');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Sign in'));}
-  await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();await shot('30-my-challenges');
+  await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();expect(find.text('Sign out'),findsNothing);await shot('30-my-challenges');await tap(find.text('Create a challenge'));
   await tester.enterText(find.widgetWithText(TextField,'Quiz title'),'Radiographic Anatomy');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
   await tap(find.byIcon(Icons.remove_circle_outline));await shot('31-create-group');
-  await tap(find.text('Create challenge & generate link'));expect(find.text('Share group link'),findsOneWidget);expect(find.text(inviteLink('group-$mid')),findsOneWidget);await shot('32-group-lobby');
-  await tester.enterText(find.widgetWithText(TextField,'Participant name (personal invitation)'),'Alex');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Generate personal invite'));expect(find.text('Invited • awaiting acceptance'),findsOneWidget);await shot('33-personal-invite');
+  await tap(find.text('Create challenge & generate link'));expect(find.text('Invite classmates'),findsOneWidget);await shot('32-group-lobby');await tap(find.text('Invite classmates'));await tap(find.text('View link'));expect(find.text(inviteLink('group-$mid')),findsOneWidget);
+  await tester.enterText(find.widgetWithText(TextField,'Participant name'),'Alex');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Generate personal invite'));expect(find.text('Invited • awaiting acceptance'),findsOneWidget);await tap(find.byTooltip('Share personal invitation'));await shot('33-personal-invite');await tester.pageBack();await tester.pumpAndSettle();
   host=false;await tester.pumpWidget(app(inviteLink('invite-$iid')));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
-  await tap(find.text(pack[0]['option_a'].toString()));await tap(find.text(pack[1]['option_a'].toString()));expect(done,isTrue);await tap(find.text('Quiz leaderboard'));await shot('36-group-ranking');
+  await tap(find.text(pack[0]['option_a'].toString()));await tap(find.text(pack[1]['option_a'].toString()));expect(done,isTrue);expect(find.text('Quiz leaderboard'),findsOneWidget);await shot('36-group-ranking');
   await tap(find.text('Back to challenges'));expect(find.text('Radiographic Anatomy'),findsOneWidget);await shot('37-challenge-history');await tester.pumpWidget(const SizedBox.shrink());client.close();
  });
 }

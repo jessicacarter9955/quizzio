@@ -27,8 +27,8 @@ void main(){
  await tap(find.text('or sign in with email'));
  await tester.enterText(find.byType(TextField).first,'qa@example.com');await tester.enterText(find.byType(TextField).at(1),'fixture-password');
  await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Sign in'));
- await tap(find.text('Create challenge & generate link'));expect(find.text(inviteLink('group-$mid')),findsOneWidget);
- await tap(find.text('Copy invitation link'));final copied=await Clipboard.getData(Clipboard.kTextPlain);expect(copied?.text,inviteLink('group-$mid'));
+ await tap(find.text('Create a challenge'));await tap(find.text('Create challenge & generate link'));await tap(find.text('Invite classmates'));
+ await tap(find.byTooltip('Copy invitation link'));final copied=await Clipboard.getData(Clipboard.kTextPlain);expect(copied?.text,inviteLink('group-$mid'));
  final share=find.text('Share group link');await tester.ensureVisible(share);await tester.pumpAndSettle();await tester.tap(share);await tester.pump(const Duration(seconds:1));
  // The external ADB monitor observes the native chooser, captures it and dismisses it.
  await tester.runAsync(()=>Future<void>.delayed(const Duration(seconds:8)));
