@@ -1,8 +1,5 @@
 name: Radiology two Android emulator E2E
 on:
-  push:
-    branches: [feat/radiography-trivia]
-    paths: ['qa/e2e/two_android.py','.github/workflows/radiology-two-android.yml']
   workflow_dispatch:
 permissions:
   contents: read
