@@ -3,19 +3,15 @@ import 'radiology_theme.dart';
 class RadiologyAuthLanding extends StatelessWidget {
  final String Function(String) t;final ValueChanged<String> onProvider;final VoidCallback onAlternative;final bool online;
  const RadiologyAuthLanding({super.key,required this.t,required this.onProvider,required this.onAlternative,this.online=false});
- @override Widget build(BuildContext c)=>Scaffold(body:Container(decoration:const BoxDecoration(gradient:radiologyBackground),child:SafeArea(child:LayoutBuilder(builder:(c,b){
- final h=b.maxHeight<690?690.0:b.maxHeight;
- return SingleChildScrollView(child:SizedBox(height:h,width:b.maxWidth,child:Stack(alignment:Alignment.center,children:[
- Positioned(top:0,left:0,right:0,height:h*.57,child:const DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(center:Alignment(0,.35),radius:.59,colors:[Color(0xffc4e7ff),Color(0xff7eb9f2),Color(0x00378ff3)],stops:[0,.48,1])))),
- Positioned(top:h*.255,left:22,right:22,height:h*.20,child:Transform.rotate(angle:-.055,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Expanded(child:logoText('RADIOLOGY',43)),Expanded(child:logoText('TRIVIA',44))]))),
- Positioned(top:h*.5824,left:26,right:25,child:Column(children:[
- Text(t('continue'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w500)),const SizedBox(height:15),
+ @override Widget build(BuildContext c)=>Scaffold(body:SafeArea(child:LayoutBuilder(builder:(c,b){
+ return SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:b.maxHeight),child:Padding(padding:const EdgeInsets.fromLTRB(26,22,26,22),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+ SizedBox(height:(b.maxHeight*.31).clamp(170.0,265.0).toDouble(),child:Center(child:Transform.rotate(angle:-.055,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[logoText('RADIOLOGY',43),logoText('TRIVIA',44)])))),
+ const SizedBox(height:18),Text(t('continue'),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w500)),const SizedBox(height:18),
  auth('apple',Icons.apple,Colors.black),auth('google',Icons.g_mobiledata,Colors.blue),auth('facebook',Icons.facebook,Colors.blue),
- SizedBox(height:32,child:TextButton(onPressed:onAlternative,style:TextButton.styleFrom(padding:EdgeInsets.zero),child:Text(online?'or sign in with email':t('phone'),style:const TextStyle(color:Color(0xffe4eeff),fontSize:12)))),
- ])),
- Positioned(bottom:36,left:16,right:16,child:Text(online?'Online play requires a verified account.':t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffd5e5ff),fontSize:10))),
- ])));
- }))));
+ const SizedBox(height:6),TextButton(onPressed:onAlternative,style:TextButton.styleFrom(minimumSize:const Size(0,48),padding:const EdgeInsets.symmetric(horizontal:10,vertical:10)),child:Text(online?'or sign in with email':t('phone'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w600))),
+ const SizedBox(height:16),Text(online?'Online play requires a verified account.':t('terms'),textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe5edff),fontSize:12)),
+ ])))));
+ })));
  Widget logoText(String label,double size)=>FittedBox(fit:BoxFit.scaleDown,child:Stack(alignment:Alignment.center,children:[
  for(int i=6;i>=1;i--)Transform.translate(offset:Offset(-i.toDouble()*.45,i.toDouble()*.9),child:Text(label,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,foreground:Paint()..style=PaintingStyle.stroke..strokeWidth=9..color=const Color(0xff124759)))),
  Text(label,style:TextStyle(fontSize:size,fontWeight:FontWeight.w900,height:1.04,foreground:Paint()..style=PaintingStyle.stroke..strokeWidth=7..color=const Color(0xff008da2),shadows:const [Shadow(color:Colors.black54,offset:Offset(-4,8),blurRadius:6)])),
