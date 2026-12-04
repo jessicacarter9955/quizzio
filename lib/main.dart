@@ -88,6 +88,7 @@ const strings=<String,List<String>>{
  'invalid':['Complete all fields with distinct answers.','Compila i campi con risposte distinte.','Completa los campos con respuestas distintas.','Complétez les champs avec des réponses distinctes.','Fülle alle Felder mit unterschiedlichen Antworten aus.'],
  'cancel':['Cancel','Annulla','Cancelar','Annuler','Abbrechen'],
  'stats':['Statistics','Statistiche','Estadísticas','Statistiques','Statistik'],
+ 'cloud':['Online account and backup','Account online e backup','Cuenta y copia de seguridad','Compte et sauvegarde','Online-Konto und Sicherung'],
  'categoryStats':['By topic','Per argomento','Por tema','Par thème','Nach Thema'],
  'due':['Review due','Ripasso in scadenza','Repaso pendiente','Révision due','Fällige Wiederholung'],
  'weak':['Most missed','Più sbagliate','Más falladas','Les plus ratées','Häufigste Fehler'],
@@ -152,7 +153,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final navKey=GlobalKey<NavigatorState>();StreamSubscription<Uri>? links;String? lastLink;
  List<Map<String,dynamic>> scores=[];
  String? rawPack;
- @override void initState(){super.initState();load();if(widget.enableLinks){links=AppLinks().uriLinkStream.listen((uri){if(uri.scheme=='radiologytrivia'&&uri.host=='duel'&&uri.pathSegments.length==1&&uri.toString()!=lastLink){lastLink=uri.toString();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>OnlineScreen(questions:questions.map((q)=>q.toJson()).toList(),t:t,initialInvite:uri.toString())));});}},onError:(_){ });}}
+ @override void initState(){super.initState();load();if(widget.enableLinks){links=AppLinks().uriLinkStream.listen((uri){if(uri.scheme=='radiologytrivia'&&uri.host=='duel'&&uri.pathSegments.length==1&&uri.toString()!=lastLink){lastLink=uri.toString();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(initialInvite:uri.toString())));});}},onError:(_){ });}}
  @override void dispose(){links?.cancel();super.dispose();}
  Future<void> load()async{
  final p=await SharedPreferences.getInstance();if(!mounted)return;
@@ -193,7 +194,22 @@ class _RadQuizAppState extends State<RadQuizApp>{
  }
  List<Q> get missedQuestions=>questions.where((q)=>(recall[q.bookmarkKey]?.errors??0)>0||wrong.any((w)=>w.bookmarkKey==q.bookmarkKey)).toList()..sort((a,b)=>(recall[b.bookmarkKey]?.errors??0).compareTo(recall[a.bookmarkKey]?.errors??0));
  List<Q> get dueQuestions=>questions.where((q){final v=recall[q.bookmarkKey];return v!=null&&!v.due.isAfter(DateTime.now());}).toList()..sort((a,b)=>recall[a.bookmarkKey]!.due.compareTo(recall[b.bookmarkKey]!.due));
- Future<void> openOnline(BuildContext c)async{await Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>OnlineScreen(questions:questions.map((q)=>q.toJson()).toList(),t:t)));}
+ Map<String,dynamic> exportProgress()=>{'schema_version':1,'questions':questions.map((q)=>q.toJson()).toList(),'bookmarks':bookmarks.map((q)=>q.toJson()).toList(),'wrong':wrong.map((q)=>q.id).toList(),'scores':scores,'recall':recall.map((k,v)=>MapEntry(k,v.toJson()))};
+ Future<void> restoreProgress(Map<String,dynamic> v)async{
+ if(v['schema_version']!=1)throw const FormatException('Unknown backup format');
+ final pack=jsonEncode({'schema_version':1,'questions':v['questions']});final qs=decodePack(pack);
+ final saved=(v['bookmarks'] as List).map((e)=>Q.fromJson(Map<String,dynamic>.from(e as Map))).toList();
+ final bad=(v['wrong'] as List).cast<String>();
+ final histories=(v['scores'] as List).map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+ for(final h in histories){if(h['score'] is! int||h['total'] is! int||h['date'] is! String||DateTime.tryParse(h['date'])==null||h['score']<0||h['score']>h['total'])throw const FormatException('Invalid score history');}
+ final progress=(v['recall'] as Map).map((k,e)=>MapEntry(k.toString(),Recall.fromJson(Map<String,dynamic>.from(e as Map))));
+ for(final entry in progress.values){if(entry.attempts<0||entry.errors<0||entry.errors>entry.attempts||entry.stage<0||entry.stage>5)throw const FormatException('Invalid review history');}
+ final p=await SharedPreferences.getInstance();await p.setString('rad.pack',pack);await p.setString('rad.bookmarks',jsonEncode(saved.map((q)=>q.toJson()).toList()));await p.setStringList('rad.wrong',bad);await p.setString('rad.scores',jsonEncode(histories));await p.setString('rad.recall',jsonEncode(progress.map((k,e)=>MapEntry(k,e.toJson()))));
+ if(mounted)setState((){questions=qs;rawPack=pack;bookmarks=saved;wrong=qs.where((q)=>bad.contains(q.id)).toList();scores=histories;recall=progress;});
+ }
+ OnlineScreen onlineScreen({String? initialInvite})=>OnlineScreen(questions:questions.map((q)=>q.toJson()).toList(),t:t,initialInvite:initialInvite,exportProgress:exportProgress,restoreProgress:restoreProgress);
+ Future<void> openOnline(BuildContext c)async{await navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen()));}
+ void openStats(BuildContext c){Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(inner,refresh)=>Scaffold(appBar:AppBar(title:Text(t('stats'))),body:SafeArea(child:statistics(inner,refresh))))));}
  Future<void> start(BuildContext c,bool exam,{List<Q>? subset,bool competitive=false})async{
  final qs=List<Q>.of(subset??questions);if(qs.isEmpty){ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(t('none'))));return;}
  final mode=competitive?'duel':exam?'exam':'review';
@@ -238,9 +254,9 @@ class _RadQuizAppState extends State<RadQuizApp>{
  ]));
  void enter()=>setState(()=>signed=true);
  Widget auth(String key,IconData icon,Color color)=>Padding(padding:const EdgeInsets.only(bottom:14),child:SizedBox(width:double.infinity,height:49,child:FilledButton(onPressed:enter,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:Colors.black,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),child:Row(children:[if(key=='google')const SizedBox(width:23,height:23,child:CustomPaint(painter:GoogleMark()))else Icon(icon,color:color,size:23),Expanded(child:Text(t(key),textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w600,fontSize:16))),const SizedBox(width:23)]))));
- Widget shell(BuildContext c)=>Scaffold(body:SafeArea(child:switch(tab){0=>profile(c),1=>packs(c),3=>rank(),4=>favorites(c),_=>home(c)}),bottomNavigationBar:Container(decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xfff1f1f1)))),height:(tab==2?48.0:78.0)+MediaQuery.paddingOf(c).bottom,child:SafeArea(top:false,child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:List.generate(5,(i)=>IconButton(tooltip:t(['profile','packs','play','rank','library'][i]),onPressed:()=>setState(()=>tab=i),icon:i==2?Container(width:42,height:42,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xff9ca6e9),Color(0xfff899aa)])),child:const Icon(Icons.play_arrow_rounded,color:Colors.white)):Icon([Icons.person,Icons.library_books_outlined,Icons.play_arrow,Icons.emoji_events,Icons.favorite][i],color:tab==i?const Color(0xff333333):const Color(0xffc7c7d2))))))));
+ Widget shell(BuildContext c)=>Scaffold(body:SafeArea(child:switch(tab){0=>profile(c),1=>packs(c),3=>rank(c),4=>favorites(c),_=>home(c)}),bottomNavigationBar:Container(decoration:const BoxDecoration(border:Border(top:BorderSide(color:Color(0xfff1f1f1)))),height:(tab==2?48.0:78.0)+MediaQuery.paddingOf(c).bottom,child:SafeArea(top:false,child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:List.generate(5,(i)=>IconButton(tooltip:t(['profile','packs','play','rank','library'][i]),onPressed:()=>setState(()=>tab=i),icon:i==2?Container(width:42,height:42,decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xff9ca6e9),Color(0xfff899aa)])),child:const Icon(Icons.play_arrow_rounded,color:Colors.white)):Icon([Icons.person,Icons.library_books_outlined,Icons.play_arrow,Icons.emoji_events,Icons.favorite][i],color:tab==i?const Color(0xff333333):const Color(0xffc7c7d2))))))));
  Widget home(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,57,24,24),children:[
- Row(mainAxisAlignment:MainAxisAlignment.end,children:[roundAction(Icons.favorite,()=>setState(()=>tab=4)),const SizedBox(width:12),roundAction(Icons.person,()=>setState(()=>tab=0))]),const SizedBox(height:10),
+ Row(mainAxisAlignment:MainAxisAlignment.end,children:[roundAction(Icons.bar_chart_rounded,()=>openStats(c)),const SizedBox(width:12),roundAction(Icons.favorite,()=>setState(()=>tab=4)),const SizedBox(width:12),roundAction(Icons.person,()=>setState(()=>tab=0))]),const SizedBox(height:10),
  Text(t('play'),style:const TextStyle(color:pink,fontSize:27,fontWeight:FontWeight.w600)),Text(t('subtitle'),style:const TextStyle(color:Colors.grey,fontSize:16)),const SizedBox(height:48),
  level(1,'review',[pink,const Color(0xffef8b67)],Icons.menu_book_rounded,'📚',()=>start(c,false)),
  level(2,'exam',[blue,const Color(0xff00bdeb)],Icons.play_arrow_rounded,'🩻',()=>start(c,true)),
@@ -251,7 +267,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xffededed))),child:Icon(icon,color:const Color(0xff00b7df),size:19)));
  Widget avatar(int index,double size)=>ClipOval(child:SizedBox(width:size,height:size,child:Stack(clipBehavior:Clip.hardEdge,children:[Positioned(left:-(index%4)*size,top:-(index~/4)*size,width:size*4,height:size*2,child:Image.asset('assets/images/radquiz_reference_avatars.jpg',fit:BoxFit.fill,filterQuality:FilterQuality.high))])));
- Widget rank(){
+ Widget rank(BuildContext c){
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
  final factor=[1,3,7][period];
@@ -268,7 +284,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  rankRow(userRank,user,true),
  const SizedBox(height:9),
  ...standings.asMap().entries.where((e)=>e.key>=3&&e.value!=user).map((e)=>Padding(padding:const EdgeInsets.only(bottom:10),child:rankRow(e.key+1,e.value,false))),
- Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.grey,fontSize:10)),
+ primaryAction(t('online'),()=>openOnline(c),Icons.people_alt_outlined),const SizedBox(height:8),Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.grey,fontSize:10)),
  ]);
  }
  Widget rankRow(int n,(String,int,int) entry,bool isYou)=>Container(height:68,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:isYou?Colors.white:mint,borderRadius:BorderRadius.circular(19),border:isYou?Border.all(color:const Color(0xffededed),width:2):null),child:Row(children:[SizedBox(width:23,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$n',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),Icon(n.isEven?Icons.arrow_drop_down:Icons.arrow_drop_up,color:n.isEven?const Color(0xffee8e72):const Color(0xffedc413),size:21)])),const SizedBox(width:9),avatar(entry.$3,46),const SizedBox(width:12),Expanded(child:Text(entry.$1,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500))),Container(width:66,height:26,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xffdce7fa),borderRadius:BorderRadius.circular(20)),child:Text('${entry.$2}',style:const TextStyle(fontSize:12)))]));
@@ -280,7 +296,8 @@ class _RadQuizAppState extends State<RadQuizApp>{
  pageTitle(t('profile'),Icons.person_outline),
  panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(t('language')),leading:const Icon(Icons.language,color:blue),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value,style:const TextStyle(fontSize:13)))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),
  const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.logout,color:blue),title:Text(t('logout')),onTap:()=>setState((){signed=false;tab=2;}))]),
- const SizedBox(height:16),primaryAction(t('stats'),()=>Navigator.of(c).push<void>(MaterialPageRoute(builder:(routeContext)=>StatefulBuilder(builder:(inner,refresh)=>Scaffold(appBar:AppBar(title:Text(t('stats'))),body:SafeArea(child:statistics(inner,refresh)))))),Icons.bar_chart_rounded),
+ const SizedBox(height:16),primaryAction(t('stats'),()=>openStats(c),Icons.bar_chart_rounded),
+ const SizedBox(height:12),primaryAction(t('cloud'),()=>openOnline(c),Icons.cloud_outlined),
  const SizedBox(height:24),Text(t('history'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.w600,color:blue)),
  if(scores.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(t('empty'),style:const TextStyle(color:Colors.grey))),
  ...scores.reversed.take(30).map((v)=>Padding(padding:const EdgeInsets.only(top:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.fact_check_outlined,color:blue),title:Text(t(v['mode']?.toString()??'review')),subtitle:Text(v['date'].toString().split('T').first),trailing:Text('${v['score']}/${v['total']}',style:const TextStyle(fontWeight:FontWeight.bold)))])))
@@ -415,7 +432,7 @@ class _QuizScreenState extends State<QuizScreen>{
  Row(children:[Expanded(child:Text('${index+1} / ${widget.qs.length}${widget.competitive?' • '+t(player==0?'player1':'player2'):''}',style:const TextStyle(color:Colors.white70,fontSize:14))),if(widget.seconds!=null)Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:8),decoration:BoxDecoration(color:remaining<=5?const Color(0xffe05258):Colors.white24,borderRadius:BorderRadius.circular(20)),child:Row(children:[const Icon(Icons.timer_outlined,color:Colors.white,size:18),const SizedBox(width:5),Text('${remaining}s',key:const ValueKey('countdown'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600))]))]),
  const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(6),child:LinearProgressIndicator(value:(index+1)/widget.qs.length,color:Colors.white,backgroundColor:Colors.white24,minHeight:5)),
  const SizedBox(height:24),Text(q.question,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:28),
- for(int i=0;i<4;i++)Padding(padding:const EdgeInsets.only(bottom:13),child:OutlinedButton(onPressed:locked?null:()=>choose(i),style:OutlinedButton.styleFrom(backgroundColor:optionColor(i,q,selected),disabledBackgroundColor:optionColor(i,q,selected),foregroundColor:blue,disabledForegroundColor:blue,side:BorderSide.none,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),padding:const EdgeInsets.symmetric(horizontal:16,vertical:20)),child:Row(children:[Expanded(child:Text(q.options[i],textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.w600))),if(reveal&&locked&&i==q.answer)const Icon(Icons.check_circle,color:Colors.white)]))),
+ for(int i=0;i<4;i++)Padding(padding:const EdgeInsets.only(bottom:13),child:OutlinedButton(onPressed:locked?null:()=>choose(i),style:OutlinedButton.styleFrom(backgroundColor:optionColor(i,q,selected),disabledBackgroundColor:optionColor(i,q,selected),foregroundColor:blue,disabledForegroundColor:blue,side:BorderSide.none,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),padding:const EdgeInsets.symmetric(horizontal:16,vertical:20)),child:Row(children:[Expanded(child:Text(q.options[i],textAlign:TextAlign.center,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),if(reveal&&locked&&i==q.answer)const Icon(Icons.check_circle,color:Colors.white)]))),
  if(timedOut)Text(t('timeout'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
  if(reveal&&locked)Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.17),borderRadius:BorderRadius.circular(16)),child:Text(q.explanation,style:const TextStyle(color:Colors.white,height:1.5))),
  const SizedBox(height:20),
@@ -429,12 +446,12 @@ class _QuizScreenState extends State<QuizScreen>{
  final win=a==b?(elapsed[0]==elapsed[1]?-1:elapsed[0]<elapsed[1]?0:1):a>b?0:1;
  return ListView(padding:const EdgeInsets.all(24),children:[
  pageTitle(t('results'),Icons.emoji_events_outlined),
- gradientPanel([const Icon(Icons.emoji_events_rounded,color:Color(0xffffdc6b),size:58),Text(widget.competitive?(win<0?t('tie'):'${t('winner')}: ${t(win==0?'player1':'player2')}'):'${t('score')}: $a / ${widget.qs.length}',style:const TextStyle(color:Colors.white,fontSize:26,fontWeight:FontWeight.bold)),
+ gradientPanel([Row(children:[const Icon(Icons.emoji_events_rounded,color:Color(0xffffe337),size:58),const SizedBox(width:16),Expanded(child:Text(widget.competitive?(win<0?t('tie'):'${t('winner')}: ${t(win==0?'player1':'player2')}'):'${t('score')}: $a / ${widget.qs.length}',style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.bold)))]),const SizedBox(height:14),ClipRRect(borderRadius:BorderRadius.circular(9),child:LinearProgressIndicator(value:a/widget.qs.length,minHeight:8,color:Colors.white,backgroundColor:Colors.white24)),const SizedBox(height:10),Text('${t('accuracy')}: ${(a*100/widget.qs.length).round()}%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
  if(widget.competitive)for(int p=0;p<2;p++)Text('${t(p==0?'player1':'player2')}: ${score(p)} / ${widget.qs.length} • ${(elapsed[p]/1000).toStringAsFixed(1)} s',style:const TextStyle(color:Colors.white,fontSize:16))]),
  const SizedBox(height:22),
  ...widget.qs.asMap().entries.map((e)=>Padding(padding:const EdgeInsets.only(bottom:12),child:panel([
- Row(children:[Expanded(child:Text(e.value.question,style:const TextStyle(fontWeight:FontWeight.w600))),IconButton(tooltip:t(widget.isSaved(e.value)?'unsave':'save'),onPressed:()=>bookmark(e.value),icon:Icon(widget.isSaved(e.value)?Icons.bookmark:Icons.bookmark_border,color:pink))]),
- Text('${t('youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}'),
+ Row(children:[Icon(answers[0][e.key]==e.value.answer?Icons.check_circle:Icons.cancel,color:answers[0][e.key]==e.value.answer?const Color(0xff16835a):const Color(0xffd84c53)),const SizedBox(width:10),Expanded(child:Text(e.value.question,style:const TextStyle(fontWeight:FontWeight.w600))),IconButton(tooltip:t(widget.isSaved(e.value)?'unsave':'save'),onPressed:()=>bookmark(e.value),icon:Icon(widget.isSaved(e.value)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900)))]),
+ Text('${t('youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}'),if(widget.competitive)Text('${t('player2')}: ${answers[1][e.key]==null?t('unanswered'):e.value.options[answers[1][e.key]!]}'),
  Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff16835a),fontWeight:FontWeight.w600)),
  if(e.value.explanation.isNotEmpty)Text(e.value.explanation)
  ]))),
