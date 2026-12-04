@@ -4,6 +4,7 @@ import 'package:excel/excel.dart' as xls;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/main.dart';
@@ -16,6 +17,13 @@ Future<void> capture(WidgetTester tester,String name) async {
  image.dispose();
 }
 void main(){
+ setUpAll(() async {
+  final poppins=FontLoader('Poppins');
+  for(final weight in ['Regular','Medium','SemiBold','Bold']){poppins.addFont(rootBundle.load('assets/fonts/Poppins-$weight.ttf'));}
+  await poppins.load();
+  final icons=FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await icons.load();
+ });
  test('Excel question pack imports with matching schema',(){
  final workbook=xls.Excel.createExcel();
  final sheet=workbook['Questions'];
@@ -33,18 +41,23 @@ void main(){
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
  expect(find.text('Continue with Apple'),findsOneWidget);
+ expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'01-login'));
  await tester.tap(find.text('Continue with Apple'));await tester.pumpAndSettle();
  expect(find.text("Let's Play"),findsOneWidget);
+ expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'02-home'));
  await tester.tap(find.byTooltip('Leaderboard'));await tester.pumpAndSettle();
+ expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'03-leaderboard'));
  await tester.tap(find.byTooltip("Let's Play"));await tester.pumpAndSettle();
  await tester.tap(find.text('Review mode'));await tester.pumpAndSettle();
  expect(find.text('Which bone is located in the thigh?'),findsOneWidget);
+ expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'04-review'));
  await tester.tap(find.text('Femur'));await tester.pumpAndSettle();
  expect(find.text('The femur is the thigh bone.'),findsOneWidget);
+ expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'05-feedback'));
  expect(tester.takeException(),isNull);
  });

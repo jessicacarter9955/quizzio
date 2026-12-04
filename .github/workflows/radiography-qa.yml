@@ -31,10 +31,6 @@ jobs:
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos lib/main.dart qa/radiography/visual_test.dart
       - name: Capture actual Flutter screens
         run: flutter test qa/radiography/visual_test.dart --reporter expanded
-      - name: PDF from actual captures
-        run: |
-          pip install reportlab Pillow
-          python qa/radiography/report.py
       - name: Build Android release
         run: flutter build apk --release --target-platform android-arm64,android-x64
       - uses: actions/upload-artifact@v4
