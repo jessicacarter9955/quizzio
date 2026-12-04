@@ -2,7 +2,7 @@ name: Radiology Android demo recording
 on:
   push:
     branches: [feat/radiography-trivia]
-    paths: ['qa/radiography/demo_record.py','.github/workflows/radiology-demo.yml']
+    paths: ['qa/demo/vnext_record.py','.github/workflows/radiology-demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,13 +10,17 @@ permissions:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Require successful updated app QA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch 47367178292 --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
       - uses: actions/download-artifact@v4
         with:
           name: RadQuiz-Android
-          run-id: 47336759986
+          run-id: 47367178292
           github-token: ${{ github.token }}
           path: apk
       - name: Enable KVM
@@ -34,7 +38,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 qa/radiography/demo_record.py
+          script: python3 qa/demo/vnext_record.py
       - name: Assemble actual emulator clips
         if: always()
         run: |
