@@ -2,7 +2,7 @@ name: RadQuiz build and visual QA
 on:
   push:
     branches: [feat/radiography-trivia]
-    paths: ['lib/main.dart','qa/radiography/**','.github/workflows/radiography-qa.yml','pubspec.yaml']
+    paths: ['lib/main.dart','qa/radiography/**','.github/workflows/radiography-qa.yml','pubspec.yaml','assets/images/radquiz_reference_*','docs/radiography-trivia/references/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,3 +79,30 @@ jobs:
           name: RadQuiz-device-qa
           path: device-qa/
           if-no-files-found: warn
+
+  pixelrag:
+    name: PixelRAG screenshot document inspection
+    needs: visual
+    if: always() && needs.visual.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: radquiz-visual-evidence
+          path: visual
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Render actual QA PDF with upstream PixelRAG pixelshot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          python -m pip install 'pixelrag[pdf]'
+          pixelshot visual/RadQuiz-visual-QA.pdf --output pixelrag-tiles --dpi 150
+          test -n "$(find pixelrag-tiles -type f -name '*.png' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radquiz-pixelrag-tiles
+          path: pixelrag-tiles/
+          if-no-files-found: error

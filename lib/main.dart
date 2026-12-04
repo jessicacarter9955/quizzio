@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
@@ -134,7 +135,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  locale:lang=='en'?const Locale('en','US'):Locale(lang),supportedLocales:const [Locale('en','US'),Locale('it'),Locale('es'),Locale('fr'),Locale('de')],
  localizationsDelegates:GlobalMaterialLocalizations.delegates,
  theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:pink),scaffoldBackgroundColor:Colors.white,fontFamily:'Poppins'),
- home:Builder(builder:(c)=>signed?shell(c):login(c)));
+ home:Builder(builder:(c)=>AnnotatedRegion<SystemUiOverlayStyle>(value:SystemUiOverlayStyle(statusBarColor:Colors.transparent,statusBarIconBrightness:signed?Brightness.dark:Brightness.light,systemNavigationBarColor:signed?Colors.white:const Color(0xff5366db),systemNavigationBarIconBrightness:signed?Brightness.dark:Brightness.light,systemStatusBarContrastEnforced:false,systemNavigationBarContrastEnforced:false),child:signed?shell(c):login(c))));
  Widget login(BuildContext c)=>Scaffold(body:Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff3295e9),Color(0xff3d82e5),Color(0xff5366db)])),child:SafeArea(child:LayoutBuilder(builder:(c,b){
  final h=b.maxHeight<690?690.0:b.maxHeight;
  return SingleChildScrollView(child:SizedBox(height:h,width:b.maxWidth,child:Stack(alignment:Alignment.center,children:[

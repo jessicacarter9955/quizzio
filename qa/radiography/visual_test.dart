@@ -40,6 +40,16 @@ void main(){
  addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
+ await tester.runAsync(() async {
+  for(final path in ['assets/images/radquiz_reference_logo.jpg','assets/images/radquiz_reference_avatars.jpg']){
+   final bytes=await rootBundle.load(path);
+   final codec=await ui.instantiateImageCodec(bytes.buffer.asUint8List());
+   final frame=await codec.getNextFrame();
+   expect(frame.image.width,greaterThan(80)); frame.image.dispose(); codec.dispose();
+   await precacheImage(AssetImage(path),tester.element(find.byType(Scaffold).first));
+  }
+ });
+ await tester.pumpAndSettle();
  expect(find.text('Continue with Apple'),findsOneWidget);
  expect(tester.takeException(),isNull);
  await tester.runAsync(()=>capture(tester,'01-login'));
