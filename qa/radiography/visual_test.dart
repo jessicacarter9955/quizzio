@@ -41,7 +41,7 @@ void main(){
  await tester.pumpWidget(const RepaintBoundary(key:ValueKey('capture'),child:RadQuizApp()));
  await tester.pumpAndSettle();
  await tester.runAsync(() async {
-  for(final path in ['assets/images/radquiz_reference_logo.jpg','assets/images/radquiz_reference_avatars.jpg']){
+  for(final path in ['assets/images/radquiz_reference_login_art.webp','assets/images/radquiz_reference_avatars.jpg']){
    final bytes=await rootBundle.load(path);
    final codec=await ui.instantiateImageCodec(bytes.buffer.asUint8List());
    final frame=await codec.getNextFrame();
