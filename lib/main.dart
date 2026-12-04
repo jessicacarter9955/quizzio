@@ -290,7 +290,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  gradientPanel([Text('${questions.length}',style:const TextStyle(fontSize:38,fontWeight:FontWeight.bold,color:Colors.white)),Text(t('questions'),style:const TextStyle(color:Colors.white70,fontSize:15))]),
  const SizedBox(height:22),primaryAction(t('import')+' (JSON / XLSX)',()=>importPack(c),Icons.upload_file),
  const SizedBox(height:12),primaryAction(t('create'),()=>createQuestion(c),Icons.add_circle_outline),
- const SizedBox(height:20),...questions.take(100).map((q)=>Padding(padding:const EdgeInsets.only(bottom:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),trailing:IconButton(tooltip:t(isSaved(q)?'unsave':'save'),onPressed:()=>toggleSave(q),icon:Icon(isSaved(q)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900)))])))
+ const SizedBox(height:20),...questions.take(100).map((q)=>Padding(padding:const EdgeInsets.only(bottom:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),trailing:IconButton(tooltip:t(isSaved(q)?'unsave':'save'),onPressed:()=>toggleSave(q),icon:Icon(isSaved(q)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900))))])))
  ]);
  Widget statistics(BuildContext c,StateSetter refresh){
  final active=questions.map((q)=>recall[q.bookmarkKey]).whereType<Recall>().toList();
@@ -318,7 +318,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Row(children:List.generate(2,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:ChoiceChip(label:Text(t(i==0?'library':'mistakes'),style:TextStyle(fontSize:12,color:libraryTab==i?Colors.white:Colors.black)),selected:libraryTab==i,selectedColor:blue,showCheckmark:false,onSelected:(_)=>setState(()=>libraryTab=i)))))),
  const SizedBox(height:20),
  if(list.isEmpty)panel([const Icon(Icons.bookmark_border,size:40,color:blue),const SizedBox(height:10),Text(t(libraryTab==0?'nosaved':'none'),textAlign:TextAlign.center)])
- else ...list.map((q)=>Padding(padding:const EdgeInsets.only(bottom:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),subtitle:Text(libraryTab==0?q.options[q.answer]:'${recall[q.bookmarkKey]?.errors??0} ${t('errors')} • ${t(recall[q.bookmarkKey]?.category??'learning')}'),trailing:IconButton(tooltip:t(isSaved(q)?'unsave':'save'),onPressed:()=>toggleSave(q),icon:Icon(isSaved(q)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900)))]))),
+ else ...list.map((q)=>Padding(padding:const EdgeInsets.only(bottom:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(q.question),subtitle:Text(libraryTab==0?q.options[q.answer]:'${recall[q.bookmarkKey]?.errors??0} ${t('errors')} • ${t(recall[q.bookmarkKey]?.category??'learning')}'),trailing:IconButton(tooltip:t(isSaved(q)?'unsave':'save'),onPressed:()=>toggleSave(q),icon:Icon(isSaved(q)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900))))]))),
  if(list.isNotEmpty)primaryAction(t('practice'),()=>start(c,false,subset:List.of(list)),Icons.play_arrow_rounded)
  ]);
  }
