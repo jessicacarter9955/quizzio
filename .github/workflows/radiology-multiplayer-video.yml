@@ -84,6 +84,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: adb shell pm clear dev.radquiz.preview || true; python3 qa/e2e/multiplayer_record.py
+      - name: Install video validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffprobe -version
       - name: Validate actual recordings
         run: |
           for f in host-evidence/host.mp4 e2e-evidence/guest.mp4; do
@@ -91,7 +96,7 @@ jobs:
             ffmpeg -v error -i "$f" -f null -
           done
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always()
         with:
           name: authentic-multiplayer-video
           path: |
