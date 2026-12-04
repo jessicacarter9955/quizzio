@@ -2,7 +2,7 @@ name: Radiology Android demo recording
 on:
   push:
     branches: [feat/radiography-trivia]
-    paths: ['qa/demo/vnext_record.py','.github/workflows/radiology-demo.yml']
+    paths: ['qa/demo/ux_record.py','.github/workflows/radiology-demo.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 90); do
-            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47367178292/jobs")
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47376360684/jobs")
             if echo "$jobs" | jq -e '[.jobs[] | select(.name=="visual" or .name=="build")] | length==2 and all(.[]; .conclusion=="success")'; then exit 0; fi
             if echo "$jobs" | jq -e 'any(.jobs[]; (.name=="visual" or .name=="build") and .status=="completed" and .conclusion!="success")'; then exit 1; fi
             sleep 20
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: RadQuiz-Android
-          run-id: 47367178292
+          run-id: 47376360684
           github-token: ${{ github.token }}
           path: apk
       - name: Enable KVM
@@ -45,11 +45,11 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 qa/demo/vnext_record.py
+          script: python3 qa/demo/ux_record.py
       - name: Assemble actual emulator clips
         if: always()
         run: |
-          if compgen -G 'demo-output/clip-*.mp4' > /dev/null; then
+          if test -f demo-output/complete.txt && compgen -G 'demo-output/clip-*.mp4' > /dev/null; then
             sudo apt-get install -y ffmpeg
             cd demo-output
             for f in clip-*.mp4; do if ffprobe -v error "$f"; then printf "file '%s'\n" "$f"; fi; done > concat.txt
