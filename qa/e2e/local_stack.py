@@ -1,4 +1,5 @@
-import json,os,re,secrets,subprocess,urllib.request
+import json,os,re,secrets,subprocess,urllib.request,base64,io
+from PIL import Image
 from pathlib import Path
 root=Path.cwd()
 work=root/'qa-local-stack'
@@ -33,7 +34,10 @@ with open(os.environ['GITHUB_ENV'],'a') as f:
   def rpc(name,payload):
    request=urllib.request.Request(url+'/rest/v1/rpc/'+name,data=json.dumps(payload).encode(),headers={'apikey':key,'Authorization':'Bearer '+body['access_token'],'Content-Type':'application/json'})
    with urllib.request.urlopen(request,timeout=20) as res:return json.load(res)
-  assert rpc('radiology_trivia_profile',{'op':'put','payload':{'display_name':'Host' if role=='host' else 'Guest'}})['display_name']==('Host' if role=='host' else 'Guest')
+  photo=Image.open(root/'assets/images'/('rad_sample_0.jpg' if role=='host' else 'rad_sample_1.jpg')).convert('RGB').resize((128,128))
+  buf=io.BytesIO();photo.save(buf,format='PNG');encoded=base64.b64encode(buf.getvalue()).decode()
+  profile=rpc('radiology_trivia_profile',{'op':'put','payload':{'display_name':'Host' if role=='host' else 'Guest','avatar_png':encoded}})
+  assert profile['avatar_png']==encoded and profile['display_name']==('Host' if role=='host' else 'Guest')
   assert rpc('radiology_trivia_progress',{'op':'get'})['revision']==0
   print('::add-mask::'+password)
   f.write('QA_'+role.upper()+'_EMAIL='+email+'\nQA_'+role.upper()+'_PASSWORD='+password+'\n')

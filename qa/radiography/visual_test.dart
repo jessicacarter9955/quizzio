@@ -14,6 +14,7 @@ import 'package:wordweaver/radiology_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 Future<void> capture(WidgetTester tester,String name) async {
+ if(name=='20-leaderboard'){await tester.runAsync(()async{for(int i=0;i<8;i++){await precacheImage(AssetImage('assets/images/rad_sample_$i.jpg'),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();}
  final boundary=tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('capture')));
  final image=await boundary.toImage(pixelRatio:2);
  final raw=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;

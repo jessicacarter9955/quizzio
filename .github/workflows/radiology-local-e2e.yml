@@ -24,6 +24,10 @@ jobs:
           flutter-version: '3.38.5'
           channel: stable
           cache: true
+      - name: Bundle sample portraits for the disposable test accounts
+        run: |
+          python3 -m pip install Pillow
+          python3 qa/radiography/sample_portraits.py
       - name: Isolated backend with production group RPC definitions
         run: python3 qa/e2e/local_stack.py
       - name: Build local QA-only release APK

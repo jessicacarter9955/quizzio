@@ -28,7 +28,7 @@ class _GoldCup extends CustomPainter{
  @override void paint(Canvas canvas,Size size){canvas.save();canvas.scale(size.width/100,size.height/100);final p=Paint()..isAntiAlias=true;
  final gold=const LinearGradient(colors:[Color(0xfffff3a5),Color(0xffffd253),Color(0xffe29716),Color(0xffad5c08)]);
  p.color=const Color(0x25000000);canvas.drawOval(const Rect.fromLTWH(17,89,66,8),p);
- p.style=PaintingStyle.stroke;p.strokeWidth=7;p.strokeCap=StrokeCap.round;p.shader=gold.createShader(const Rect.fromLTWH(8,15,84,38));
+ p.color=Colors.white;p.style=PaintingStyle.stroke;p.strokeWidth=7;p.strokeCap=StrokeCap.round;p.shader=gold.createShader(const Rect.fromLTWH(8,15,84,38));
  final left=Path()..moveTo(27,20)..lineTo(12,20)..cubicTo(5,45,17,51,34,49);canvas.drawPath(left,p);
  final right=Path()..moveTo(73,20)..lineTo(88,20)..cubicTo(95,45,83,51,66,49);canvas.drawPath(right,p);
  p.style=PaintingStyle.fill;

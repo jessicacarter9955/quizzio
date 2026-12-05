@@ -33,6 +33,14 @@ jobs:
           python3 qa/radiography/sample_portraits.py
       - run: flutter pub get
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos lib/main.dart qa/radiography/visual_test.dart
+      - name: Archive source portraits for visual inspection
+        run: |
+          mkdir -p portrait-evidence
+          cp assets/images/rad_sample_*.jpg portrait-evidence/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radquiz-portrait-evidence
+          path: portrait-evidence/
       - name: Capture actual Flutter screens
         run: flutter test qa/radiography/visual_test.dart --reporter expanded
       - name: PDF from actual captures
