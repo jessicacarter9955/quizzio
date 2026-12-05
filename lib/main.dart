@@ -19,6 +19,7 @@ import 'package:share_plus/share_plus.dart';
 part 'radiology_question_bank.dart';
 part 'radiology_collections.dart';
 part 'radiology_stats_widgets.dart';
+part 'radiology_sample_classroom.dart';
 
 void main() => runApp(const RadQuizApp(enableLinks:true));
 const pink=Color(0xffef6391);
@@ -318,7 +319,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Container(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x32000000),offset:Offset(0,10),blurRadius:15,spreadRadius:-3)]),height:140,width:double.infinity,child:Material(type:MaterialType.transparency,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Padding(padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("mode")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))]))))),
  Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white,border:Border.all(color:Colors.white70)),child:Icon(icon,color:blue,size:19)));
- Widget avatar(int index,double size)=>SizedBox(width:size,height:size,child:ClipOval(child:CustomPaint(painter:PortraitPainter(index))));
+ Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==3?null:index,self:index==3,size:size);
  Widget rank(BuildContext c){
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
@@ -336,16 +337,19 @@ class _RadQuizAppState extends State<RadQuizApp>{
  rankRow(userRank,user,true),
  const SizedBox(height:9),
  ...standings.asMap().entries.where((e)=>e.key>=3&&e.value!=user).map((e)=>Padding(padding:const EdgeInsets.only(bottom:10),child:rankRow(e.key+1,e.value,false))),
- primaryAction(t('online'),()=>openOnline(c),Icons.people_alt_outlined),const SizedBox(height:8),Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:10)),
+ primaryAction(t('online'),()=>openOnline(c),Icons.people_alt_outlined),if(classroom!=null)...[const SizedBox(height:12),primaryAction('Explore sample classroom',()=>openSampleClassroom(c),Icons.groups_outlined)],const SizedBox(height:8),Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:10)),
  ]);
  }
  Widget rankRow(int n,(String,int,int) entry,bool isYou)=>Container(height:68,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:isYou?Colors.white:mint,borderRadius:BorderRadius.circular(19),border:isYou?Border.all(color:const Color(0xffededed),width:2):null),child:Row(children:[SizedBox(width:23,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$n',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),Icon(n.isEven?Icons.arrow_drop_down:Icons.arrow_drop_up,color:n.isEven?const Color(0xffee8e72):const Color(0xffedc413),size:21)])),const SizedBox(width:9),avatar(entry.$3,46),const SizedBox(width:12),Expanded(child:Text(entry.$1,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500))),Container(width:66,height:26,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xffdce7fa),borderRadius:BorderRadius.circular(20)),child:Text('${entry.$2}',style:const TextStyle(fontSize:12)))]));
  Widget podium(int n,(String,int,int) entry,Color color,double size)=>Column(mainAxisSize:MainAxisSize.min,children:[
- if(n==1)const SizedBox(width:32,height:30,child:CustomPaint(painter:RankCrown()))else const SizedBox(height:30),
+ if(n==1)const RadTrophy(size:40)else const SizedBox(height:40),
  Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:3)),child:avatar(entry.$3,size)),Positioned(bottom:-11,child:Container(width:31,height:31,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[color.withValues(alpha:.66),color])),child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w600))))]),
  const SizedBox(height:18),Text(entry.$1,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w600))]);
+ Future<void> openSampleClassroom(BuildContext c)async{
+ try{final sample=await cloud.publicRead('radiology_trivia_sample_study');if(!c.mounted)return;Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>SampleClassroomScreen(bank:questions,study:sample,classroom:classroom??{})));}catch(_){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Sample classroom unavailable offline')));}
+ }
  Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,38,24,24),children:[
- pageTitle(t('profile'),Icons.person_outline),
+ pageTitle(t('profile'),Icons.person_outline),if(classroom!=null)...[primaryAction('Explore sample classroom',()=>openSampleClassroom(c),Icons.groups_outlined),const SizedBox(height:12)],
  panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(t('language')),leading:const Icon(Icons.language,color:blue),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value,style:const TextStyle(fontSize:13)))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),
  const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.logout,color:blue),title:Text(t('logout')),onTap:()async{if(studyOwner!=null)await setStudyAccount(null,null);OnlineScreen.clearSession();if(mounted)setState((){signed=false;tab=2;});})]),
  const SizedBox(height:16),primaryAction(t('stats'),()=>openStats(c),Icons.bar_chart_rounded),
@@ -395,10 +399,10 @@ class _RadQuizAppState extends State<RadQuizApp>{
  ]);
  }
 }
-Widget pageTitle(String title,IconData icon)=>Padding(padding:const EdgeInsets.only(bottom:22),child:Row(children:[Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:27,fontWeight:FontWeight.w600))),Icon(icon,color:Colors.white,size:30)]));
+Widget pageTitle(String title,IconData icon)=>Padding(padding:const EdgeInsets.only(bottom:22),child:Row(children:[Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontSize:27,fontWeight:FontWeight.w600))),if(icon==Icons.emoji_events_outlined)const RadTrophy(size:42)else Icon(icon,color:Colors.white,size:30)]));
 Widget panel(List<Widget> children)=>Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:const Color(0xffdce8ff)),borderRadius:BorderRadius.circular(20),boxShadow:const [BoxShadow(color:Color(0x0d2757a5),blurRadius:10,offset:Offset(0,3))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children));
 Widget gradientPanel(List<Widget> children)=>Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.15),border:Border.all(color:Colors.white38),borderRadius:BorderRadius.circular(23),boxShadow:const [BoxShadow(color:Color(0x25000000),blurRadius:12,offset:Offset(0,5))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:children));
-Widget primaryAction(String label,VoidCallback? action,IconData icon)=>SizedBox(height:53,width:double.infinity,child:FilledButton.icon(onPressed:action,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:blue,disabledBackgroundColor:Colors.white24,disabledForegroundColor:Colors.white70,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),icon:Icon(icon),label:Text(label,textAlign:TextAlign.center)));
+Widget primaryAction(String label,VoidCallback? action,IconData icon)=>SizedBox(height:53,width:double.infinity,child:FilledButton.icon(onPressed:action,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:Colors.black,disabledBackgroundColor:Colors.white24,disabledForegroundColor:Colors.white70,textStyle:const TextStyle(fontFamily:'Poppins',fontWeight:FontWeight.w600,fontSize:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),icon:Icon(icon,color:action==null?Colors.white70:blue),label:Text(label,textAlign:TextAlign.center)));
 class QuizConfig{
  final int count;final int? seconds;
  const QuizConfig(this.count,this.seconds);
@@ -505,7 +509,7 @@ class _QuizScreenState extends State<QuizScreen>{
  final win=a==b?(elapsed[0]==elapsed[1]?-1:elapsed[0]<elapsed[1]?0:1):a>b?0:1;
  return ListView(padding:const EdgeInsets.all(24),children:[
  pageTitle(t('results'),Icons.emoji_events_outlined),
- gradientPanel([Row(children:[const Icon(Icons.emoji_events_rounded,color:Color(0xffffe337),size:58),const SizedBox(width:16),Expanded(child:Text(widget.competitive?(win<0?t('tie'):'${t('winner')}: ${t(win==0?'player1':'player2')}'):'${t('score')}: $a / ${widget.qs.length}',style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.bold)))]),const SizedBox(height:14),ClipRRect(borderRadius:BorderRadius.circular(9),child:LinearProgressIndicator(value:a/widget.qs.length,minHeight:8,color:Colors.white,backgroundColor:Colors.white24)),const SizedBox(height:10),Text('${t('accuracy')}: ${(a*100/widget.qs.length).round()}%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
+ gradientPanel([Row(children:[const RadTrophy(size:72),const SizedBox(width:16),Expanded(child:Text(widget.competitive?(win<0?t('tie'):'${t('winner')}: ${t(win==0?'player1':'player2')}'):'${t('score')}: $a / ${widget.qs.length}',style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.bold)))]),const SizedBox(height:14),ClipRRect(borderRadius:BorderRadius.circular(9),child:LinearProgressIndicator(value:a/widget.qs.length,minHeight:8,color:Colors.white,backgroundColor:Colors.white24)),const SizedBox(height:10),Text('${t('accuracy')}: ${(a*100/widget.qs.length).round()}%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
  if(widget.competitive)for(int p=0;p<2;p++)Text('${t(p==0?'player1':'player2')}: ${score(p)} / ${widget.qs.length} • ${(elapsed[p]/1000).toStringAsFixed(1)} s',style:const TextStyle(color:Colors.white,fontSize:16))]),
  const SizedBox(height:22),
  ...widget.qs.asMap().entries.map((e)=>Padding(padding:const EdgeInsets.only(bottom:12),child:panel([
