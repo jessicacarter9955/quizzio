@@ -35,6 +35,8 @@ jobs:
           # Only this disposable CI checkout permits local HTTP.
           sed -i 's/<application$/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
           grep -q usesCleartextTraffic android/app/src/main/AndroidManifest.xml
+          python3 -m pip install Pillow
+          python3 qa/radiography/sample_portraits.py
           flutter pub get
           for attempt in 1 2 3; do
             if flutter build apk --release --target-platform android-x64 --dart-define=RADQUIZ_API_URL=http://10.0.2.2:54321 --dart-define=RADQUIZ_API_KEY="$RADQUIZ_LOCAL_KEY"; then break; fi

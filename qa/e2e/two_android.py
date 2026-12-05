@@ -129,7 +129,7 @@ if role=='host':
  tap('Share group link',True,True)
  match=None
  for _ in range(8):
-  match=re.search(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',evidence())
+  match=re.search(r'https://radiology-trivia-invites\.vercel\.app/i/[0-9a-f]{24}',evidence())
   if match:break
   time.sleep(1)
  assert match,'Native share chooser did not expose a generated HTTPS group invitation'
@@ -146,7 +146,7 @@ if role=='host':
  snap('host-final-score')
 else:
  link=json.loads(Path('handoff/handoff.json').read_text())['link']
- assert re.fullmatch(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',link)
+ assert re.fullmatch(r'https://radiology-trivia-invites\.vercel\.app/i/[0-9a-f]{24}',link)
  # Explicit package routing tests the app's HTTPS handler, not OS domain verification.
  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
  time.sleep(4)

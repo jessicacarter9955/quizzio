@@ -30,6 +30,11 @@ with open(os.environ['GITHUB_ENV'],'a') as f:
   req=urllib.request.Request(url+'/auth/v1/signup',data=json.dumps({'email':email,'password':password}).encode(),headers={'apikey':key,'Content-Type':'application/json'})
   with urllib.request.urlopen(req,timeout=20) as res:body=json.load(res)
   assert body.get('access_token') and body.get('user',{}).get('id'),'Local signup did not authenticate'
+  def rpc(name,payload):
+   request=urllib.request.Request(url+'/rest/v1/rpc/'+name,data=json.dumps(payload).encode(),headers={'apikey':key,'Authorization':'Bearer '+body['access_token'],'Content-Type':'application/json'})
+   with urllib.request.urlopen(request,timeout=20) as res:return json.load(res)
+  assert rpc('radiology_trivia_profile',{'op':'put','payload':{'display_name':'Host' if role=='host' else 'Guest'}})['display_name']==('Host' if role=='host' else 'Guest')
+  assert rpc('radiology_trivia_progress',{'op':'get'})['revision']==0
   print('::add-mask::'+password)
   f.write('QA_'+role.upper()+'_EMAIL='+email+'\nQA_'+role.upper()+'_PASSWORD='+password+'\n')
 print('PASS: two isolated local Auth identities, no external email or hosted configuration')

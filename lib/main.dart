@@ -200,7 +200,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final owner=studyOwner;if(owner==null)return;final p=await SharedPreferences.getInstance();await p.setString('rad.account.$owner.snapshot',jsonEncode(exportProgress()));
  }
  Future<void> setStudyAccount(String? owner,String? token)async{
- if(owner==studyOwner&&owner!=null){cloud.token=token;return;}
+ if(owner==studyOwner&&owner!=null){cloud.token=token;await flushStudy();return;}
  syncDebounce?.cancel();switchingStudy=true;
  try{
  final p=await SharedPreferences.getInstance();
@@ -215,6 +215,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  await restoreProgress(state==null?(cached==null?emptyStudy():Map<String,dynamic>.from(jsonDecode(cached) as Map)):state);
  await p.setInt('rad.account.$owner.revision',cloud.revision);await p.setBool('rad.account.$owner.pending',false);
  if(mounted)setState(()=>cloudStatus='Synced with Supabase');
+ if(state==null)await flushStudy();
  }
  }finally{switchingStudy=false;}
  }
@@ -319,7 +320,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Container(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x32000000),offset:Offset(0,10),blurRadius:15,spreadRadius:-3)]),height:140,width:double.infinity,child:Material(type:MaterialType.transparency,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Padding(padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("mode")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))]))))),
  Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white,border:Border.all(color:Colors.white70)),child:Icon(icon,color:blue,size:19)));
- Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==3?null:index,self:index==3,size:size);
+ Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==3?null:index,self:index==3,photo:index==3?OnlineScreen.profile['avatar_png']?.toString():null,size:size);
  Widget rank(BuildContext c){
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
