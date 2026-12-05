@@ -14,6 +14,9 @@ segments=[
 ]
 for f in sorted(Path('demo-output').glob('clip-*.mp4')):
  segments.append((f,0,None,'Create, practice and share your own quiz'))
+host=next(Path('multiplayer').rglob('host.mp4'))
+guest=next(Path('multiplayer').rglob('guest.mp4'))
+segments.extend([(host,0,20,'Online multiplayer - Phone 1 / Host'),(host,23,13,'Phone 1 - share the HTTPS invitation'),(host,40,17,'Phone 1 - completes the challenge'),(guest,0,None,'Phone 2 / Guest - accepts and plays; shared ranking')])
 for i,(p,start,dur,label) in enumerate(segments):
  dst=out/f'part-{i:02}.mp4'
  cmd=['ffmpeg','-v','error','-y','-ss',str(start),'-i',str(p)]
@@ -21,7 +24,7 @@ for i,(p,start,dur,label) in enumerate(segments):
  cmd+=['-vf',f"fps=25,scale=780:1688,setsar=1,pad=780:1752:0:64:color=0x172b52,drawtext=text='{label}':fontcolor=white:fontsize=26:x=(w-tw)/2:y=18",'-an','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p',str(dst)]
  sp.run(cmd,check=True)
 (out/'concat.txt').write_text(''.join(f"file 'part-{i:02}.mp4'\n" for i in range(len(segments))))
-final=out/'Radiology_Study_and_Quiz_Creation.mp4'
+final=out/'Radiology_Full_Client_Walkthrough.mp4'
 sp.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',str(out/'concat.txt'),'-c','copy','-movflags','+faststart',str(final)],check=True)
 sp.run(['ffmpeg','-v','error','-i',str(final),'-f','null','-'],check=True)
 sp.run(['ffprobe','-v','error','-show_entries','format=duration,size','-of','json',str(final)],check=True)

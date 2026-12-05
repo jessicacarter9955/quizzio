@@ -47,7 +47,7 @@ def hierarchy():
  adb('shell','uiautomator','dump','/sdcard/window.xml')
  return list(ET.fromstring(adb('shell','cat','/sdcard/window.xml')).iter('node'))
 def label_of(n):
- return ' '.join(dict.fromkeys(n.get(k,'') for k in ('text','content-desc','hint','hint-text') if n.get(k,'')).strip()
+ return ' '.join(dict.fromkeys(n.get(k,'') for k in ('text','content-desc','hint','hint-text') if n.get(k,''))).strip()
 def box(n):
  b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
  return b if len(b)==4 and b[2]>b[0] and b[3]>b[1] else None
@@ -84,8 +84,7 @@ def measured_field(name,value,x,y,screen):
  capture('before-'+re.sub(r'[^a-zA-Z0-9]','-',name))
  adb('shell','input','tap',str(x),str(y));time.sleep(1)
  adb('shell','input','text',value.replace(' ','%s'))
- time.sleep(.8);back();assert_visible(screen)
- top()
+ time.sleep(.8);back();top();assert_visible(screen)
  capture('filled-'+re.sub(r'[^a-zA-Z0-9]','-',name))
 def enter_named(name,value,fallback_y,screen):
  try:
