@@ -14,7 +14,6 @@ import 'package:wordweaver/radiology_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 Future<void> capture(WidgetTester tester,String name) async {
- if(name=='20-leaderboard'){await tester.runAsync(()async{for(int i=0;i<8;i++){await precacheImage(AssetImage('assets/images/rad_sample_$i.jpg'),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();}
  final boundary=tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('capture')));
  final image=await boundary.toImage(pixelRatio:2);
  final raw=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
@@ -86,7 +85,7 @@ void main(){
  await tap(find.text('Ready to play'));await shot('18-player-two');
  await tap(find.text('Ulna'));await tap(find.text('Next'));await tap(find.text('Coronal'));await tap(find.text('Next'));await tap(find.text('Patella'));await tap(find.text('Finish'));
  expect(find.text('Winner: Player 1'),findsOneWidget);await shot('19-competitive-results');
- await tap(find.text('Back to home'));await tap(find.byTooltip('Leaderboard'));await shot('20-leaderboard');
+ await tap(find.text('Back to home'));await tap(find.byTooltip('Leaderboard'));await tester.runAsync(()async{for(int i=0;i<8;i++){await precacheImage(AssetImage('assets/images/rad_sample_$i.jpg'),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();await shot('20-leaderboard');
  await tap(find.byTooltip('Profile'));await shot('21-profile-history');await tap(find.text('Statistics'));await shot('25-statistics');await tap(find.text('Memory & spaced repetition'));await shot('39-memory-stages');await tap(find.text('See all'));await shot('40-missed-page');await tester.pageBack();await tester.pumpAndSettle();if(find.text('Most missed • 2').evaluate().isEmpty)await tester.scrollUntilVisible(find.text('Most missed • 2'),-180,scrollable:find.byType(Scrollable).first);expect(find.text('Most missed • 2'),findsOneWidget);await tap(find.text('Most missed • 2'));await shot('26-targeted-review-setup');await tester.pageBack();await tester.pumpAndSettle();await tester.pageBack();await tester.pumpAndSettle();
  await tap(find.byTooltip('Question packs'));await shot('22-question-bank');
  await tap(find.text('Create question'));await shot('23-question-editor');await tap(find.text('2 options'));expect(find.byKey(const ValueKey('editor-field-3')),findsNothing);await shot('45-two-options-editor');await tap(find.text('4 options'));
