@@ -120,7 +120,21 @@ try:
  tap('Create quiz');capture('07-create-quiz')
  enter_named('Quiz name','Imaging essentials',312,'Create quiz')
  enter_named('Search question bank','Which imaging technique uses echoes from sound waves',975,'Create quiz')
- tap('Which imaging technique uses echoes from sound waves')
+ # The search field itself contains the same text as the result. Select the
+ # checkable result, not the editable search input, and verify the actual count.
+ question='Which imaging technique uses echoes from sound waves'
+ for attempt in range(8):
+  matches=[n for n in hierarchy() if question.casefold() in label_of(n).casefold() and box(n) and n.get('class')!='android.widget.EditText' and (n.get('checkable')=='true' or n.get('class')=='android.widget.CheckBox')]
+  if matches:
+   n=matches[0]
+   if n.get('checked')!='true':
+    x,y,x2,y2=box(n)
+    adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2));time.sleep(2)
+   break
+  adb('shell','input','swipe','390','1370','390','520','450');time.sleep(.8)
+ else:
+  raise AssertionError('Checkable question result not found: '+question)
+ top()
  assert_visible('1 selected');capture('08-question-selected')
  tap('Save quiz');assert_visible('Imaging essentials');capture('09-created-quiz')
  chapter()
