@@ -24,7 +24,7 @@ jobs:
           status=$(curl -sS --max-time 20 -D headers.txt -o body.txt -w '%{http_code}' "$base/$token")
           test "$status" = 302
           tr -d '\r' < headers.txt | grep -iFx "location: radiologytrivia://duel/t-$token"
-          grep -F "t-$token" body.txt
+          curl -fsS --max-time 20 "$base/$token?manual=1" | grep -F "t-$token"
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$base/not-a-token")" = 404
           test "$(curl -sS --max-time 20 -X POST -o /dev/null -w '%{http_code}' "$base/$token")" = 405
           echo "PASS: Supabase public invitation redirect, validation and fallback"
