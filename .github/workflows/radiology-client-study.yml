@@ -1,0 +1,59 @@
+name: Radiology complete client study video
+on:
+  push:
+    branches: [feat/radiography-trivia]
+    paths: ['qa/demo/client_authoring_record.py','.github/workflows/radiology-client-study.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: radquiz-client-study
+  cancel-in-progress: false
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RadQuiz-Android
+          run-id: 47376360684
+          github-token: ${{ github.token }}
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: radiology-full-walkthroughs
+          run-id: 47502314321
+          github-token: ${{ github.token }}
+          path: prior-study
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 qa/demo/client_authoring_record.py
+      - name: Assemble complete client video without replaying identical quizzes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python3 qa/demo/client_study_assemble.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radiology-client-study
+          path: |
+            demo-output/
+            client-output/
+          retention-days: 7
