@@ -53,6 +53,26 @@ def find(text,scroll=False,exact=False):
   time.sleep(.5)
  raise AssertionError('Control missing: '+text)
 def tap(text,scroll=False,exact=False):click(find(text,scroll,exact))
+def expand_invitation_code():
+ # Flutter merges ExpansionTile semantics into its parent card on Android.
+ # The actual failing capture has a clickable card ending in the View code line,
+ # with separate Share and Copy controls. Tap the tile at the bottom of that
+ # card rather than requiring an exact standalone accessibility label.
+ for attempt in range(8):
+  for n in nodes():
+   b=bounds(n)
+   if not b or n.get('clickable')!='true':continue
+   lines=label(n).splitlines()
+   if not any(line.strip() in ('View code','View link') for line in lines):continue
+   x,y,x2,y2=b
+   if y2-y>150:
+    adb('shell','input','tap',str((x+x2)//2),str(y2-48))
+   else:click(n)
+   time.sleep(1)
+   if re.search(r't-[0-9a-f]{24}',evidence()):return
+  swipe(attempt<4)
+ raise AssertionError('Invitation code not visible after expanding card')
+
 def enter_field(text,value,scroll=False):
  # Flutter's floating label is not reliably exported as an Android accessibility label.
  # Use the editable node, then verify the entered title from the UI hierarchy.
@@ -150,13 +170,12 @@ if role=='host':
  tap('Challenge overview',True)
  tap('Invite classmates',True);snap('host-invitation-options')
  # Isolated backend: share a real, expiring invitation code, never a public shortener token.
- tap('View code',True,True)
+ expand_invitation_code()
  match=re.search(r't-[0-9a-f]{24}',evidence())
  assert match,'Missing generated group invitation code'
  code=match.group(0)
  (out/'handoff.json').write_text(json.dumps({'code':code}))
  snap('host-expanded-code')
- tap('View code',True,True)
  tap('Share group link',True,True)
  snap('host-native-invitation')
  adb('shell','input','keyevent','4');time.sleep(1)
