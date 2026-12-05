@@ -1,0 +1,148 @@
+name: Radiology full feature video walkthroughs
+on:
+  push:
+    branches: [feat/radiography-trivia]
+    paths: ['qa/demo/full_study_record.py','qa/e2e/full_multiplayer_record.py','.github/workflows/radiology-full-walkthroughs.yml']
+  workflow_dispatch:
+concurrency:
+  group: radiology-full-walkthroughs-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  two-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.20.5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - name: Isolated backend with production group RPC definitions
+        run: python3 qa/e2e/local_stack.py
+      - name: Build local QA-only release APK
+        run: |
+          mkdir -p assets/fonts apk
+          for weight in Regular Medium SemiBold Bold; do
+            curl --fail --retry 3 -L "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$weight.ttf" -o "assets/fonts/Poppins-$weight.ttf"
+          done
+          # Only this disposable CI checkout permits local HTTP.
+          sed -i 's/<application$/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          grep -q usesCleartextTraffic android/app/src/main/AndroidManifest.xml
+          flutter pub get
+          for attempt in 1 2 3; do
+            if flutter build apk --release --target-platform android-x64 --dart-define=RADQUIZ_API_URL=http://10.0.2.2:54321 --dart-define=RADQUIZ_API_KEY="$RADQUIZ_LOCAL_KEY"; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 30
+          done
+          cp build/app/outputs/flutter-apk/app-release.apk apk/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Study and quiz creation walkthrough
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 qa/demo/full_study_record.py
+      - name: Emulator 1 host
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_ROLE: host
+          QA_EMAIL: ${{ env.QA_HOST_EMAIL }}
+          QA_PASSWORD: ${{ env.QA_HOST_PASSWORD }}
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          force-avd-creation: true
+          script: adb shell pm clear dev.radquiz.preview || true; python3 qa/e2e/full_multiplayer_record.py
+      - run: |
+          mv e2e-evidence host-evidence
+          mkdir handoff
+          cp host-evidence/handoff.json handoff/
+      - name: Emulator 2 guest (fresh app data)
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_ROLE: guest
+          QA_EMAIL: ${{ env.QA_GUEST_EMAIL }}
+          QA_PASSWORD: ${{ env.QA_GUEST_PASSWORD }}
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
+          force-avd-creation: true
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: adb shell pm clear dev.radquiz.preview || true; python3 qa/e2e/full_multiplayer_record.py
+      - name: Install video validation tools
+        if: always()
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffprobe -version
+      - name: Assemble and validate authentic recordings
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p walkthroughs
+          assemble() {
+            local name="$1"; shift
+            local list="walkthroughs/${name}.txt"
+            : > "$list"
+            local i=0
+            for f in "$@"; do
+              test -s "$f"
+              local normalized="walkthroughs/${name}-${i}.mp4"
+              ffmpeg -v error -y -fflags +genpts -i "$f" -vf "fps=25,scale=780:1688,setsar=1" -an -c:v libx264 -preset fast -crf 20 -pix_fmt yuv420p "$normalized"
+              ffmpeg -v error -i "$normalized" -f null -
+              printf "file '%s'\n" "$(basename "$normalized")" >> "$list"
+              i=$((i+1))
+            done
+            ffmpeg -v error -y -f concat -safe 0 -i "$list" -c copy -movflags +faststart "walkthroughs/${name}.mp4"
+            ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height -of json "walkthroughs/${name}.mp4" > "walkthroughs/${name}.json"
+            ffmpeg -v error -i "walkthroughs/${name}.mp4" -f null -
+            rm -f "$list" walkthroughs/"${name}"-[0-9]*.mp4
+          }
+          if test -f demo-output/complete.txt; then assemble Radiology_Study_and_Quiz_Creation demo-output/clip-*.mp4; fi
+          if test -f host-evidence/complete.txt && test -f e2e-evidence/complete.txt; then assemble Radiology_Online_Multiplayer host-evidence/host-*.mp4 e2e-evidence/guest-*.mp4; fi
+          test -s walkthroughs/Radiology_Study_and_Quiz_Creation.mp4
+          test -s walkthroughs/Radiology_Online_Multiplayer.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: radiology-full-walkthroughs
+          path: |
+            walkthroughs/
+            demo-output/
+            host-evidence/
+            e2e-evidence/
+          retention-days: 7
+      - name: Dispose isolated backend
+        if: always()
+        run: cd qa-local-stack && supabase stop --no-backup
