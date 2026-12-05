@@ -7,6 +7,6 @@ class StudyOverview extends StatelessWidget{
 }
 class MemoryStages extends StatelessWidget{
  final List<int> counts;const MemoryStages({super.key,required this.counts});
- static const colors=[Color(0xffcbd3df),Color(0xffff6b72),Color(0xfff3bd45),Color(0xff5684e8),Color(0xff00a65a)];
+ static const colors=[Color(0xffcbd3df),Color(0xffefb43f),Color(0xff65b8ef),Color(0xff5684e8),Color(0xff00a65a)];
  @override Widget build(BuildContext c)=>panel([const Text('Spaced repetition distribution',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),const SizedBox(height:12),ClipRRect(borderRadius:BorderRadius.circular(9),child:SizedBox(height:22,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(int i=0;i<counts.length;i++)if(counts[i]>0)Expanded(flex:counts[i],child:ColoredBox(color:colors[i]))]))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:10,children:[for(int i=0;i<counts.length;i++)Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.circle,color:colors[i],size:12),const SizedBox(width:5),Text('${['New','Learning','Developing','Consolidating','Retained'][i]} ${counts[i]}',style:const TextStyle(fontSize:11))])])]);
 }

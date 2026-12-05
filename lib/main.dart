@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'radiology_online.dart';
+import 'radiology_study_cloud.dart';
 import 'radiology_invites.dart';
 import 'radiology_auth.dart';
 import 'radiology_theme.dart';
@@ -156,6 +157,7 @@ class RadQuizApp extends StatefulWidget {
 class _RadQuizAppState extends State<RadQuizApp>{
  String lang='en';
  bool signed=false;
+ final cloud=StudyCloud();String? studyOwner;String cloudStatus='On this device';Map<String,dynamic>? classroom;Timer? syncDebounce;bool switchingStudy=false;
  int tab=2,period=0;
  List<Q> questions=[...defaultQuestions],wrong=[],bookmarks=[];
  List<StudyQuiz> collections=[];int questionPage=0,libraryPage=0;
@@ -165,7 +167,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  List<Map<String,dynamic>> scores=[];
  String? rawPack;
  @override void initState(){super.initState();load();if(widget.enableLinks){links=AppLinks().uriLinkStream.listen((uri){if(parseInviteCode(uri.toString())!=null&&uri.toString()!=lastLink){lastLink=uri.toString();WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(initialInvite:uri.toString())));});}},onError:(_){ });}}
- @override void dispose(){links?.cancel();super.dispose();}
+ @override void dispose(){links?.cancel();syncDebounce?.cancel();cloud.close();super.dispose();}
  Future<void> load()async{
  final p=await SharedPreferences.getInstance();if(!mounted)return;
  setState((){
@@ -178,6 +180,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final ids=p.getStringList('rad.wrong')??[];wrong=questions.where((q)=>ids.contains(q.id)).toList();
  try{final rows=jsonDecode(p.getString('rad.bookmarks')??'[]') as List;bookmarks=rows.map((e)=>Q.fromJson(Map<String,dynamic>.from(e as Map))).toList();}catch(_){}
  });
+ if(widget.enableLinks)unawaited(loadCloudCatalogue());
  }
  String t(String key)=>strings[key]?[langs.keys.toList().indexOf(lang)]??key;
  List<Q> decodePack(String raw){
@@ -187,22 +190,71 @@ class _RadQuizAppState extends State<RadQuizApp>{
  if(qs.map((q)=>q.id).toSet().length!=qs.length)throw const FormatException('Duplicate ID');
  return qs;
  }
+ Future<void> loadCloudCatalogue()async{
+ try{final remote=await cloud.publicRead('radiology_trivia_catalogue');final sample=await cloud.publicRead('radiology_trivia_sample_classroom');if(!mounted)return;final bank=decodePack(jsonEncode(remote));setState((){questions=mergeQuestions(bank,questions);classroom=sample;});}catch(_){/* Offline bank is bundled; never claim cloud loaded. */}
+ }
+ String localKey(String key)=>studyOwner==null?key:'rad.account.$studyOwner.$key';
+ Map<String,dynamic> emptyStudy()=>{'schema_version':1,'questions':defaultQuestions.map((q)=>q.toJson()).toList(),'bookmarks':[],'wrong':[],'scores':[],'recall':{},'quizzes':[]};
+ Future<void> saveScopedSnapshot()async{
+ final owner=studyOwner;if(owner==null)return;final p=await SharedPreferences.getInstance();await p.setString('rad.account.$owner.snapshot',jsonEncode(exportProgress()));
+ }
+ Future<void> setStudyAccount(String? owner,String? token)async{
+ if(owner==studyOwner&&owner!=null){cloud.token=token;return;}
+ syncDebounce?.cancel();switchingStudy=true;
+ try{
+ final p=await SharedPreferences.getInstance();
+ if(studyOwner==null){await p.setString('rad.guest.snapshot',jsonEncode(exportProgress()));}else{await saveScopedSnapshot();await flushStudy();}
+ if(owner==null){cloud.reset();studyOwner=null;final raw=p.getString('rad.guest.snapshot');await restoreProgress(raw==null?emptyStudy():Map<String,dynamic>.from(jsonDecode(raw) as Map));if(mounted)setState(()=>cloudStatus='On this device');return;}
+ final state=await cloud.connect(owner,token!);
+ studyOwner=owner;
+ final cached=p.getString('rad.account.$owner.snapshot');
+ final pending=p.getBool('rad.account.$owner.pending')??false;
+ final savedRevision=p.getInt('rad.account.$owner.revision')??0;
+ if(pending&&cached!=null){await restoreProgress(Map<String,dynamic>.from(jsonDecode(cached) as Map));if(savedRevision!=cloud.revision){cloud.conflict=true;if(mounted)setState(()=>cloudStatus='Cloud conflict — local copy kept');}else{await flushStudy();}}else{
+ await restoreProgress(state==null?(cached==null?emptyStudy():Map<String,dynamic>.from(jsonDecode(cached) as Map)):state);
+ await p.setInt('rad.account.$owner.revision',cloud.revision);await p.setBool('rad.account.$owner.pending',false);
+ if(mounted)setState(()=>cloudStatus='Synced with Supabase');
+ }
+ }finally{switchingStudy=false;}
+ }
+ void queueStudy(){
+ if(studyOwner==null||switchingStudy)return;
+ final owner=studyOwner!;
+ unawaited(cachePending(owner));
+ syncDebounce?.cancel();
+ if(mounted)setState(()=>cloudStatus='Saving study progress…');
+ syncDebounce=Timer(const Duration(milliseconds:700),()=>unawaited(flushStudy()));
+ }
+ Future<void> cachePending(String owner)async{if(owner!=studyOwner)return;final snapshot=jsonEncode(exportProgress());final p=await SharedPreferences.getInstance();await p.setString('rad.account.$owner.snapshot',snapshot);await p.setBool('rad.account.$owner.pending',true);}
+ Future<void> flushStudy()async{
+ final owner=studyOwner;if(owner==null||cloud.conflict)return;
+ final payload=exportProgress();final encoded=jsonEncode(payload);
+ try{
+ await cachePending(owner);
+ await cloud.save(owner,payload);
+ if(owner!=studyOwner)return;
+ final p=await SharedPreferences.getInstance();await p.setInt('rad.account.$owner.revision',cloud.revision);
+ final changed=jsonEncode(exportProgress())!=encoded;await p.setBool('rad.account.$owner.pending',changed);
+ if(mounted)setState(()=>cloudStatus=changed?'Saving study progress…':'Synced with Supabase');
+ if(changed&&!switchingStudy)queueStudy();
+ }catch(_){if(mounted)setState(()=>cloudStatus=cloud.conflict?'Cloud conflict — local copy kept':'Offline — progress saved on device');}
+ }
  Future<void> importPack(BuildContext c)async{
  try{
  final f=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json','xlsx'],withData:true);
  if(f==null)return;final Uint8List? bytes=f.files.single.bytes;
  if(bytes==null)throw const FormatException('Missing bytes');
  final raw=f.files.single.extension?.toLowerCase()=='xlsx'?xlsxToJson(bytes):utf8.decode(bytes);final qs=decodePack(raw);final decoded=jsonDecode(raw);if(decoded is Map&&decoded['quiz_title'] is String){await saveCollection(StudyQuiz.fromJson(Map<String,dynamic>.from(decoded)));if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Quiz imported')));return;}final p=await SharedPreferences.getInstance();final merged=mergeQuestions(questions,qs);final mergedRaw=jsonEncode({'schema_version':1,'questions':merged.map((v)=>v.toJson()).toList()});
- await p.setString('rad.pack',mergedRaw);
+ await p.setString(localKey('rad.pack'),mergedRaw);
  if(!mounted)return;setState((){questions=merged;rawPack=mergedRaw;questionPage=0;});
- if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('${t("saved")}: ${qs.length}')));
+ queueStudy();if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text('${t("saved")}: ${qs.length}')));
  }catch(_){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(t('error'))));}
  }
  Future<void> saveLocale(String v)async{setState(()=>lang=v);final p=await SharedPreferences.getInstance();await p.setString('rad.locale',v);}
  bool isSaved(Q q)=>bookmarks.any((v)=>v.bookmarkKey==q.bookmarkKey);
  Future<void> toggleSave(Q q)async{
  setState((){if(isSaved(q)){bookmarks.removeWhere((v)=>v.bookmarkKey==q.bookmarkKey);}else{bookmarks.add(q);}});
- final p=await SharedPreferences.getInstance();await p.setString('rad.bookmarks',jsonEncode(bookmarks.map((v)=>v.toJson()).toList()));
+ final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.bookmarks'),jsonEncode(bookmarks.map((v)=>v.toJson()).toList()));queueStudy();
  }
  List<Q> get missedQuestions=>questions.where((q)=>(recall[q.bookmarkKey]?.errors??0)>0||wrong.any((w)=>w.bookmarkKey==q.bookmarkKey)).toList()..sort((a,b)=>(recall[b.bookmarkKey]?.errors??0).compareTo(recall[a.bookmarkKey]?.errors??0));
  List<Q> get dueQuestions=>questions.where((q){final v=recall[q.bookmarkKey];return v!=null&&!v.due.isAfter(DateTime.now());}).toList()..sort((a,b)=>recall[a.bookmarkKey]!.due.compareTo(recall[b.bookmarkKey]!.due));
@@ -217,12 +269,12 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final restoredQuizzes=(v['quizzes'] as List? ?? []).map((e)=>StudyQuiz.fromJson(Map<String,dynamic>.from(e as Map))).toList();
  final progress=(v['recall'] as Map).map((k,e)=>MapEntry(k.toString(),Recall.fromJson(Map<String,dynamic>.from(e as Map))));
  for(final entry in progress.values){if(entry.attempts<0||entry.errors<0||entry.errors>entry.attempts||entry.stage<0||entry.stage>5)throw const FormatException('Invalid review history');}
- final p=await SharedPreferences.getInstance();await p.setString('rad.quizzes',jsonEncode(restoredQuizzes.map((v)=>v.toJson()).toList()));await p.setString('rad.pack',pack);await p.setString('rad.bookmarks',jsonEncode(saved.map((q)=>q.toJson()).toList()));await p.setStringList('rad.wrong',bad);await p.setString('rad.scores',jsonEncode(histories));await p.setString('rad.recall',jsonEncode(progress.map((k,e)=>MapEntry(k,e.toJson()))));
+ final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.quizzes'),jsonEncode(restoredQuizzes.map((v)=>v.toJson()).toList()));await p.setString(localKey('rad.pack'),pack);await p.setString(localKey('rad.bookmarks'),jsonEncode(saved.map((q)=>q.toJson()).toList()));await p.setStringList(localKey('rad.wrong'),bad);await p.setString(localKey('rad.scores'),jsonEncode(histories));await p.setString(localKey('rad.recall'),jsonEncode(progress.map((k,e)=>MapEntry(k,e.toJson()))));
  if(mounted)setState((){questions=mergeQuestions(qs,defaultQuestions);collections=restoredQuizzes;rawPack=pack;bookmarks=saved;wrong=qs.where((q)=>bad.contains(q.id)).toList();scores=histories;recall=progress;});
  }
- OnlineScreen onlineScreen({String? initialInvite,StudyQuiz? quiz,bool accountOnly=false})=>OnlineScreen(questions:(quiz?.questions??questions).map((q)=>q.toJson()).toList(),t:t,initialInvite:initialInvite,initialTitle:quiz?.title,accountOnly:accountOnly,exportProgress:exportProgress,restoreProgress:restoreProgress);
+ OnlineScreen onlineScreen({String? initialInvite,StudyQuiz? quiz,bool accountOnly=false})=>OnlineScreen(questions:(quiz?.questions??questions).map((q)=>q.toJson()).toList(),t:t,initialInvite:initialInvite,initialTitle:quiz?.title,accountOnly:accountOnly,exportProgress:exportProgress,restoreProgress:restoreProgress,onStudyAccount:setStudyAccount);
  Future<void> openOnline(BuildContext c,{StudyQuiz? quiz,bool accountOnly=false})async{await navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(quiz:quiz,accountOnly:accountOnly)));}
- Future<void> saveCollection(StudyQuiz quiz)async{final merged=mergeQuestions(questions,quiz.questions);final next=[...collections.where((v)=>v.id!=quiz.id),quiz];final raw=jsonEncode({'schema_version':1,'questions':merged.map((q)=>q.toJson()).toList()});final p=await SharedPreferences.getInstance();await p.setString('rad.pack',raw);await p.setString('rad.quizzes',jsonEncode(next.map((v)=>v.toJson()).toList()));if(mounted)setState((){collections=next;questions=merged;rawPack=raw;});}
+ Future<void> saveCollection(StudyQuiz quiz)async{final merged=mergeQuestions(questions,quiz.questions);final next=[...collections.where((v)=>v.id!=quiz.id),quiz];final raw=jsonEncode({'schema_version':1,'questions':merged.map((q)=>q.toJson()).toList()});final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.pack'),raw);await p.setString(localKey('rad.quizzes'),jsonEncode(next.map((v)=>v.toJson()).toList()));if(mounted)setState((){collections=next;questions=merged;rawPack=raw;});queueStudy();}
  Future<void> createCollection(BuildContext c)async{final quiz=await Navigator.of(c).push<StudyQuiz>(MaterialPageRoute(builder:(_)=>QuizCollectionEditor(bank:questions,t:t)));if(quiz!=null&&mounted)await saveCollection(quiz);}
  void openCollections(BuildContext c){Navigator.of(c).push<void>(MaterialPageRoute(builder:(inner)=>StatefulBuilder(builder:(inner,refresh)=>Scaffold(appBar:AppBar(title:const Text('My quizzes')),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[primaryAction('Create quiz',()async{await createCollection(inner);if(inner.mounted)refresh((){});},Icons.add),const SizedBox(height:12),primaryAction('Import quiz (JSON)',()async{await importPack(inner);if(inner.mounted)refresh((){});},Icons.file_open),const SizedBox(height:20),if(collections.isEmpty)gradientPanel([const Text('Create a quiz from your question bank or add your own questions.',style:TextStyle(color:Colors.white))]),for(final quiz in collections)Padding(padding:const EdgeInsets.only(bottom:12),child:collectionCard(inner,quiz))]))))));}
  Widget collectionCard(BuildContext c,StudyQuiz quiz)=>panel([Text(quiz.title,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('${quiz.questions.length} questions • Review mode'),const SizedBox(height:8),FilledButton.icon(onPressed:()=>start(c,false,subset:quiz.questions),icon:const Icon(Icons.play_arrow),label:const Text('Practice quiz')),Wrap(spacing:4,children:[TextButton.icon(onPressed:()=>shareStudyQuiz(c,quiz),icon:const Icon(Icons.share),label:const Text('Share quiz')),TextButton.icon(onPressed:()=>openOnline(c,quiz:quiz),icon:const Icon(Icons.groups),label:const Text('Challenge classmates'))])]);
@@ -236,14 +288,14 @@ class _RadQuizAppState extends State<RadQuizApp>{
  await Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>QuizScreen(qs:chosen,exam:exam,competitive:competitive,seconds:result.seconds,t:t,isSaved:isSaved,toggleSave:toggleSave,onComplete:(score,missed,elapsed)async{
  if(!mounted)return;
  setState((){final attempted=chosen.map((q)=>q.id).toSet();wrong=[...wrong.where((q)=>!attempted.contains(q.id)),...missed];final now=DateTime.now();final failures=missed.map((q)=>q.bookmarkKey).toSet();for(final q in chosen){final k=q.bookmarkKey;recall[k]=(recall[k]??Recall.fresh(now)).record(!failures.contains(k),now);}scores.add({'score':score,'total':chosen.length,'date':DateTime.now().toIso8601String(),'mode':mode,'elapsed':elapsed});});
- final p=await SharedPreferences.getInstance();await p.setString('rad.scores',jsonEncode(scores));await p.setStringList('rad.wrong',wrong.map((q)=>q.id).toList());await p.setString('rad.recall',jsonEncode(recall.map((k,v)=>MapEntry(k,v.toJson()))));
+ final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.scores'),jsonEncode(scores));await p.setStringList(localKey('rad.wrong'),wrong.map((q)=>q.id).toList());await p.setString(localKey('rad.recall'),jsonEncode(recall.map((k,v)=>MapEntry(k,v.toJson()))));queueStudy();
  })));
  }
  Future<void> createQuestion(BuildContext c)async{
  final q=await Navigator.of(c).push<Q>(MaterialPageRoute(builder:(_)=>QuestionEditor(t:t)));
  if(q==null||!mounted)return;
  final next=[...questions,q];final raw=jsonEncode({'schema_version':1,'questions':next.map((v)=>v.toJson()).toList()});
- setState((){questions=next;rawPack=raw;});final p=await SharedPreferences.getInstance();await p.setString('rad.pack',raw);
+ setState((){questions=next;rawPack=raw;});final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.pack'),raw);queueStudy();
  }
  @override Widget build(BuildContext context)=>MaterialApp(navigatorKey:navKey,title:'Radiology Trivia',debugShowCheckedModeBanner:false,
  locale:lang=='en'?const Locale('en','US'):Locale(lang),supportedLocales:const [Locale('en','US'),Locale('it'),Locale('es'),Locale('fr'),Locale('de')],
@@ -271,7 +323,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
  final factor=[1,3,7][period];
- final sample=[('Sophia',2550*factor,1),('Dylan',2420*factor,0),('Austin',2110*factor,2),('Amelia',1970*factor,4),('Liliana',1965*factor,5),('Thomas',1840*factor,6),('Ariana',1802*factor,7)];
+ final remote=classroom?['students'] as List?;final sample=remote==null?[('Sophia',2550*factor,1),('Dylan',2420*factor,0),('Austin',2110*factor,2),('Amelia',1970*factor,4),('Liliana',1965*factor,5),('Thomas',1840*factor,6),('Ariana',1802*factor,7)]:remote.map((v)=>(v['name'].toString(),(v[['today_points','week_points','points'][period]] as num).toInt(),(v['portrait'] as num).toInt())).toList();
  final user=(t('you'),points,3);
  final standings=[...sample,user]..sort((a,b)=>b.$2.compareTo(a.$2));
  final userRank=standings.indexOf(user)+1;
@@ -295,9 +347,9 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,38,24,24),children:[
  pageTitle(t('profile'),Icons.person_outline),
  panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(t('language')),leading:const Icon(Icons.language,color:blue),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value,style:const TextStyle(fontSize:13)))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),
- const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.logout,color:blue),title:Text(t('logout')),onTap:()=>setState((){signed=false;tab=2;}))]),
+ const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.logout,color:blue),title:Text(t('logout')),onTap:()async{if(studyOwner!=null)await setStudyAccount(null,null);OnlineScreen.clearSession();if(mounted)setState((){signed=false;tab=2;});})]),
  const SizedBox(height:16),primaryAction(t('stats'),()=>openStats(c),Icons.bar_chart_rounded),
- const SizedBox(height:12),primaryAction(t('cloud'),()=>openOnline(c,accountOnly:true),Icons.cloud_outlined),
+ const SizedBox(height:12),primaryAction(t('cloud'),()=>openOnline(c,accountOnly:true),Icons.cloud_outlined),const SizedBox(height:8),Text(cloudStatus,style:const TextStyle(color:Colors.white70,fontSize:12)),if(studyOwner!=null)TextButton(onPressed:()=>unawaited(flushStudy()),child:const Text('Sync now',style:TextStyle(color:Colors.white))),
  const SizedBox(height:24),Text(t('history'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.w600,color:Colors.white)),
  if(scores.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(t('empty'),style:const TextStyle(color:Colors.white70))),
  ...scores.reversed.take(30).map((v)=>Padding(padding:const EdgeInsets.only(top:10),child:panel([ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.fact_check_outlined,color:blue),title:Text(t(v['mode']?.toString()??'review')),subtitle:Text(v['date'].toString().split('T').first),trailing:Text('${v['score']}/${v['total']}',style:const TextStyle(fontWeight:FontWeight.bold)))])))
@@ -324,7 +376,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  const SizedBox(height:12),primaryAction('${t('due')} • ${dueQuestions.length}',dueQuestions.isEmpty?null:()async{await start(c,false,subset:dueQuestions);if(c.mounted)refresh((){});},Icons.schedule),
  const SizedBox(height:10),primaryAction('${t('weak')} • ${missedQuestions.length}',missedQuestions.isEmpty?null:()async{await start(c,false,subset:missedQuestions);if(c.mounted)refresh((){});},Icons.refresh),
  const SizedBox(height:20),const Text('Memory & spaced repetition',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w600)),const SizedBox(height:6),const Text('Learning stages track scheduled reviews, not a predicted memory percentage. Correct answers at the due date advance the stage.',style:TextStyle(color:Colors.white70)),const SizedBox(height:12),MemoryStages(counts:List.generate(categories.length,(i)=>i==0?questions.length-active.length:active.where((v)=>v.category==categories[i]).length)),const SizedBox(height:12),
- for(int i=0;i<categories.length;i++)Padding(padding:const EdgeInsets.only(bottom:10),child:panel([Row(children:[Icon(Icons.circle,size:13,color:[Colors.grey,Colors.red,Color(0xffe6c500),blue,Colors.green][i]),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t(categories[i]),style:const TextStyle(fontWeight:FontWeight.w600)),Text(['Not practiced yet','Review after a missed answer','Building recall • 1 day','Strengthening recall • 3–7 days','Longer review interval • 14–30 days'][i],style:const TextStyle(fontSize:11,color:Colors.black54))])),Text('${i==0?questions.length-active.length:active.where((v)=>v.category==categories[i]).length}',style:const TextStyle(fontWeight:FontWeight.bold))])])),
+ for(int i=0;i<categories.length;i++)Padding(padding:const EdgeInsets.only(bottom:10),child:panel([Row(children:[Icon(Icons.circle,size:13,color:[Colors.grey,Color(0xffefb43f),Color(0xff65b8ef),blue,Colors.green][i]),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t(categories[i]),style:const TextStyle(fontWeight:FontWeight.w600)),Text(['Not practiced yet','Review after a missed answer','Building recall • 1 day','Strengthening recall • 3–7 days','Longer review interval • 14–30 days'][i],style:const TextStyle(fontSize:11,color:Colors.black54))])),Text('${i==0?questions.length-active.length:active.where((v)=>v.category==categories[i]).length}',style:const TextStyle(fontWeight:FontWeight.bold))])])),
  const SizedBox(height:14),Text(t('categoryStats'),style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w600)),for(final topic in topics)Padding(padding:const EdgeInsets.only(top:10),child:panel([Text(topic,style:const TextStyle(fontWeight:FontWeight.w600)),Builder(builder:(_){final rows=questions.where((q)=>q.category==topic).map((q)=>recall[q.bookmarkKey]).whereType<Recall>();final n=rows.fold<int>(0,(a,v)=>a+v.attempts),e=rows.fold<int>(0,(a,v)=>a+v.errors);return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(n==0?'—':'${((n-e)*100/n).round()}% • $n ${t('attempts')}'),const SizedBox(height:5),LinearProgressIndicator(value:n==0?0:(n-e)/n,color:blue,backgroundColor:const Color(0xffe7efff))]);})])),
  const SizedBox(height:14),Row(children:[Expanded(child:Text(t('weak'),style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w600))),if(missedQuestions.isNotEmpty)TextButton(onPressed:()=>Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>MissedReviewList(questions:missedQuestions,recall:recall,t:t,onPractice:(inner,qs)=>start(inner,false,subset:qs)))),child:const Text('See all',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600)))]),
  for(final q in missedQuestions.take(3))Padding(padding:const EdgeInsets.only(top:10),child:panel([Text(q.question,style:const TextStyle(fontWeight:FontWeight.w600)),Text('${recall[q.bookmarkKey]?.errors??0} ${t('errors')} / ${recall[q.bookmarkKey]?.attempts??0} ${t('attempts')}',style:const TextStyle(color:blue)),if(recall[q.bookmarkKey]!=null)Text('${t(recall[q.bookmarkKey]!.category)} • ${t('due')}: ${recall[q.bookmarkKey]!.due.toLocal().toString().substring(0,16)}',style:const TextStyle(color:Colors.grey,fontSize:12))]))
