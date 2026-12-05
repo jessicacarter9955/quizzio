@@ -45,6 +45,8 @@ bool _validShortenerUri(Uri? u)=>u!=null&&u.scheme=='https'&&u.host=='is.gd'&&u.
 /// Optional presentation-only shortener; no authentication or student data.
 Future<String> shortenInvite(http.Client client,String code) async {
  if(!_short.hasMatch(code))throw const FormatException('Invalid invitation code');
+ // A private local QA backend must never send its invitation token to an external shortener.
+ if(Uri.parse(radApiUrl).scheme!='https')return code;
  try {
   final response=await client.get(Uri.https('is.gd','/create.php',{'format':'simple','url':inviteLink(code)})).timeout(const Duration(seconds:8));
   final url=response.body.trim();

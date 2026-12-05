@@ -47,7 +47,7 @@ def hierarchy():
  adb('shell','uiautomator','dump','/sdcard/window.xml')
  return list(ET.fromstring(adb('shell','cat','/sdcard/window.xml')).iter('node'))
 def label_of(n):
- return ' '.join(n.get(k,'') for k in ('text','content-desc','hint','hint-text')).strip()
+ return ' '.join(dict.fromkeys(n.get(k,'') for k in ('text','content-desc','hint','hint-text') if n.get(k,''))).strip()
 def box(n):
  b=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
  return b if len(b)==4 and b[2]>b[0] and b[3]>b[1] else None
@@ -72,6 +72,27 @@ def field(label,value):
  raise AssertionError('Editable field not found: '+label)
 def assert_visible(label):
  if not any(label.casefold() in label_of(n).casefold() for n in hierarchy()):raise AssertionError('Missing expected content: '+label)
+
+def top():
+ for _ in range(3):
+  adb('shell','input','swipe','390','420','390','1450','350');time.sleep(.4)
+def measured_field(name,value,x,y,screen):
+ top()
+ assert_visible(screen)
+ # The Flutter multiline editor does not consistently publish an EditText node
+ # to Android UIAutomator. Use the actual 780x1688 captured editor geometry.
+ capture('before-'+re.sub(r'[^a-zA-Z0-9]','-',name))
+ adb('shell','input','tap',str(x),str(y));time.sleep(1)
+ adb('shell','input','text',value.replace(' ','%s'))
+ time.sleep(.8);back();top();assert_visible(screen)
+ capture('filled-'+re.sub(r'[^a-zA-Z0-9]','-',name))
+def enter_named(name,value,fallback_y,screen):
+ try:
+  field(name,value)
+ except AssertionError as exc:
+  # Do not retry if the first entry was performed but inaccessible afterwards.
+  if 'Editable field not found' not in str(exc):raise
+  measured_field(name,value,390,fallback_y,screen)
 adb('shell','wm','size','780x1688');adb('shell','wm','density','320')
 adb('install','-r','apk/app-release.apk')
 adb('shell','am','start','-W','-n','dev.radquiz.preview/com.example.quizvocab2.MainActivity')
@@ -89,37 +110,63 @@ try:
  tap('Incorrect answers');capture('08-incorrect-answers')
  chapter();tap("Let's Play");tap('Exam practice');capture('09-exam-setup');tap('Time limit');capture('09b-timer-settings');tap('5s',True);capture('09c-minimum-timer');tap('60s',True)
  tap('3 questions');tap('Start quiz');capture('10-exam-question')
- tap('Femur');tap('Next');tap('Sagittal');tap('Next');tap('Pectoral girdle');tap('Finish');capture('11-exam-results')
+ tap('Femur');capture('10a-exam-correct');tap('Next');tap('Coronal');capture('10b-exam-incorrect');tap('Next');tap('Pectoral girdle');tap('Finish');capture('11-exam-results')
  tap('Back to home');chapter();tap('Competitive');capture('12-competitive-setup')
  tap('3 questions');tap('Start quiz');capture('13-player-one')
- tap('Femur');tap('Next');tap('Sagittal');tap('Next');tap('Pectoral girdle');tap('Finish');capture('14-handoff')
+ tap('Femur');capture('13a-player-one-correct');tap('Next');tap('Sagittal');tap('Next');tap('Pectoral girdle');tap('Finish');capture('14-handoff')
  tap('Ready to play');capture('15-player-two')
- tap('Ulna');tap('Next');tap('Coronal');tap('Next');tap('Patella');tap('Finish');capture('16-duel-results')
+ tap('Ulna');capture('15a-player-two-incorrect');tap('Next');tap('Coronal');tap('Next');tap('Patella');tap('Finish');capture('16-duel-results')
  tap('Back to home');chapter();tap('Leaderboard');capture('17-leaderboard');tap('Week',True);capture('17b-week');tap('All Time',True);capture('17c-all-time')
  tap('Profile');capture('18-profile');tap('Statistics');capture('18b-statistics');tap('Memory & spaced repetition');capture('18c-memory');tap('See all');capture('18d-missed-review');back();back()
+
+ chapter();tap('Question packs')
+ capture('01-question-bank')
+ tap('Create question');capture('02-editor')
+ tap('2 options',True);capture('03-two-options')
+ tap('3 options',True);capture('04-three-options')
+ tap('2 options',True)
+ # Fixed geometry measured on the failed run's real Android capture; all fields
+ # are in the same form after restoring scroll to top. Save and reopen prove values.
+ measured_field('Question','Which imaging technique uses echoes from sound waves',390,470,'Create question')
+ measured_field('Option A','Ultrasound',390,875,'Create question')
  chapter()
- tap('Question packs');capture('19-question-bank')
- tap('Create question');capture('20-question-editor');tap('2 options',True);capture('21-two-options')
- tap('3 options',True);capture('21b-three-options');tap('2 options',True)
- field('Question','Which modality uses sound waves')
- field('Option A','Ultrasound')
- field('Option B','CT')
- field('Explanation','Ultrasound uses high frequency sound waves')
- capture('21c-filled-question')
- tap('Add to question bank');capture('22-question-saved')
+ measured_field('Option B','CT',390,1060,'Create question')
+ measured_field('Explanation','Ultrasound uses returning sound echoes',390,1450,'Create question')
+ tap('Add to question bank');capture('05-question-saved')
+ assert_visible('Question packs')
  chapter()
- tap('My quizzes');capture('23-my-quizzes');tap('Create quiz');capture('24-create-quiz')
- field('Quiz name','Imaging essentials')
- field('Search question bank','Which modality uses sound waves')
- tap('Which modality uses sound waves');capture('25-custom-question-selected')
- tap('Save quiz');assert_visible('Imaging essentials');capture('26-created-quiz')
- tap('Practice quiz');capture('27-custom-quiz-setup');tap('Start quiz');assert_visible('Which modality uses sound waves')
- capture('28-custom-quiz-question');tap('Ultrasound',True);capture('29-custom-feedback');tap('Finish');capture('30-custom-result');tap('Back to home')
- tap('Share quiz');capture('31-quiz-sharing');back()
+ tap('My quizzes');capture('06-my-quizzes')
+ tap('Create quiz');capture('07-create-quiz')
+ enter_named('Quiz name','Imaging essentials',312,'Create quiz')
+ enter_named('Search question bank','Which imaging technique uses echoes from sound waves',975,'Create quiz')
+ # The search field itself contains the same text as the result. Select the
+ # checkable result, not the editable search input, and verify the actual count.
+ question='Which imaging technique uses echoes from sound waves'
+ for attempt in range(8):
+  matches=[n for n in hierarchy() if question.casefold() in label_of(n).casefold() and box(n) and n.get('class')!='android.widget.EditText' and (n.get('checkable')=='true' or n.get('class')=='android.widget.CheckBox')]
+  if matches:
+   n=matches[0]
+   if n.get('checked')!='true':
+    x,y,x2,y2=box(n)
+    adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2));time.sleep(2)
+   break
+  adb('shell','input','swipe','390','1370','390','520','450');time.sleep(.8)
+ else:
+  raise AssertionError('Checkable question result not found: '+question)
+ top()
+ assert_visible('1 selected');capture('08-question-selected')
+ tap('Save quiz');assert_visible('Imaging essentials');capture('09-created-quiz')
  chapter()
- back();tap('Question packs');capture('32-question-packs');tap('Import question pack');capture('33-import-file-picker');back()
- tap("Let's Play");tap('My challenges');capture('34-online-sign-in');tap('or sign in with email');capture('35-empty-email-form');tap('Create account');capture('36-empty-registration')
- (out/'complete.txt').write_text('PASS: recorded Android UI journey')
+ tap('Practice quiz');capture('10-custom-quiz-setup')
+ tap('Start quiz');assert_visible('Which imaging technique uses echoes from sound waves')
+ capture('11-custom-quiz-question');tap('Ultrasound',True);capture('12-custom-feedback')
+ tap('Finish');capture('13-custom-result');tap('Back to home')
+ assert_visible('Imaging essentials')
+ tap('Share quiz');capture('14-native-quiz-share');back()
+ chapter()
+ back();tap('Question packs');tap('Import question pack');capture('15-import-picker');back()
+ tap("Let's Play");tap('My challenges');capture('16-online-sign-in');tap('or sign in with email');capture('17-empty-email-form');tap('Create account');capture('18-empty-registration')
+ (out/'complete.txt').write_text('PASS: created, saved, practiced and shared a new quiz')
 finally:
  stop_record()
  for i,path in enumerate(clips):

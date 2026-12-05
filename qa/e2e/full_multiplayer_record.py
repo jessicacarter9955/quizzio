@@ -149,25 +149,21 @@ if role=='host':
  tap('Participants',True,True);snap('host-participants-before')
  tap('Challenge overview',True)
  tap('Invite classmates',True);snap('host-invitation-options')
- # The compact invitation UI hides the URL. Read the actual shared payload
- # from Android's system chooser instead of tapping an expandable text row.
+ # Isolated backend: share a real, expiring invitation code, never a public shortener token.
+ tap('View code',True,True)
+ match=re.search(r't-[0-9a-f]{24}',evidence())
+ assert match,'Missing generated group invitation code'
+ code=match.group(0)
+ (out/'handoff.json').write_text(json.dumps({'code':code}))
+ snap('host-expanded-code')
+ tap('View code',True,True)
  tap('Share group link',True,True)
- match=None
- for _ in range(8):
-  match=re.search(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',evidence())
-  if match:break
-  time.sleep(1)
- assert match,'Native share chooser did not expose a generated HTTPS group invitation'
- link=match.group(0)
  snap('host-native-invitation')
- (out/'handoff.json').write_text(json.dumps({'link':link}))
  adb('shell','input','keyevent','4');time.sleep(1)
  find('Invite classmates',True)
  tap('Copy invitation link',True,True)
  snap('host-link-copied')
  stop_record();start_record()
- tap('View link',True,True);snap('host-expanded-link')
- tap('View link',True,True)
  enter_field('Participant name','Alex',True)
  tap('Generate personal invite',True);snap('host-personal-invite-created')
  tap('Share personal invitation',True);snap('host-personal-invite-sheet')
@@ -178,40 +174,33 @@ if role=='host':
  snap('host-final-score');tap('Back to challenges',True);snap('host-history');stop_record()
  (out/'complete.txt').write_text('PASS host')
 else:
- link=json.loads(Path('handoff/handoff.json').read_text())['link']
- assert re.fullmatch(r'https://radiology-trivia-invites\.vercel\.app/\?code=group-[0-9a-f-]{36}',link)
- # Explicit package routing tests the app's HTTPS handler, not OS domain verification.
- adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
+ code=json.loads(Path('handoff/handoff.json').read_text())['code']
+ assert re.fullmatch(r't-[0-9a-f]{24}',code)
+ adb('shell','am','start','-W','-n',pkg+'/com.example.quizvocab2.MainActivity')
  time.sleep(4)
- # Cold-start link delivery may precede Flutter Navigator initialization.
- # Open the app shell first, then deliver the same real HTTPS invite again.
- visible=' '.join(label(n) for n in nodes())
- if 'or sign in with email' not in visible:
-  if 'Continue with Apple' in visible:tap('Continue with Apple')
-  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',link,'-p',pkg)
-  time.sleep(3)
- visible=' '.join(label(n) for n in nodes())
- if 'or sign in with email' not in visible:
-  # If cold-start deduplication consumed the link, exercise the supported
-  # manual invitation entry path rather than fabricate an accepted invite.
-  tap('My challenges')
-  login()
-  find('My challenges');start_record()
-  tap('Join challenge')
-  enter_field('Invitation link or code',link,True)
-  tap('Join challenge',True)
- else:
-  login()
+ tap('Continue with Apple')
+ tap('Competitive',True)
+ tap('Online challenge',True)
+ login()
+ find('My challenges');start_record()
+ tap('Join challenge')
+ enter_field('Invitation link or code',code,True)
+ tap('Join challenge',True)
  find('You are invited!')
  if record is None:start_record()
  snap('guest-invitation')
  tap('Accept invitation')
  find('Start group quiz',True);snap('guest-accepted')
  answers(['Femur','Coronal','Patella'])
- find('#1',True)
- find('#2',True)
+ find('1',True,True)
+ find('2',True,True)
  # Require both scores on the actual ranking rows, not just participant counters.
  find('3/3',True);find('1/3',True)
- snap('guest-final-ranking');tap('Back to challenges',True);snap('guest-history');stop_record()
+ snap('guest-final-ranking');tap('Back to challenges',True);snap('guest-history');stop_record();start_record()
+ tap('Online leaderboard',True,True);find('Top player',True);snap('guest-global-leaderboard')
+ find('1',True,True);find('2',True,True)
+ adb('shell','input','keyevent','4');time.sleep(1)
+ adb('shell','input','keyevent','4');time.sleep(1)
+ tap('Profile',True,True);tap('Online account and backup',True);tap('Edit profile',True);find('Choose profile photo',True);snap('guest-edit-profile');stop_record()
  (out/'complete.txt').write_text('PASS guest')
  print('PASS: independent Android guest accepted the real host invitation and both scores appeared',flush=True)

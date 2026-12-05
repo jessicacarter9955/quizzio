@@ -27,6 +27,11 @@ jobs:
           flutter-version: '3.38.5'
           channel: stable
           cache: true
+      - name: Validate recording scripts and prepare profile photos
+        run: |
+          python3 -m pip install Pillow
+          python3 qa/radiography/sample_portraits.py
+          python3 -m py_compile qa/demo/full_study_record.py qa/e2e/full_multiplayer_record.py
       - name: Isolated backend with production group RPC definitions
         run: python3 qa/e2e/local_stack.py
       - name: Build local QA-only release APK
@@ -133,6 +138,10 @@ jobs:
           if test -f host-evidence/complete.txt && test -f e2e-evidence/complete.txt; then assemble Radiology_Online_Multiplayer host-evidence/host-*.mp4 e2e-evidence/guest-*.mp4; fi
           test -s walkthroughs/Radiology_Study_and_Quiz_Creation.mp4
           test -s walkthroughs/Radiology_Online_Multiplayer.mp4
+          printf "file 'Radiology_Study_and_Quiz_Creation.mp4'\nfile 'Radiology_Online_Multiplayer.mp4'\n" > walkthroughs/combined.txt
+          ffmpeg -v error -y -f concat -safe 0 -i walkthroughs/combined.txt -c copy -movflags +faststart walkthroughs/Radiology-Trivia-Walkthrough.mp4
+          ffmpeg -v error -i walkthroughs/Radiology-Trivia-Walkthrough.mp4 -f null -
+          ffprobe -v error -show_entries format=duration,size -of json walkthroughs/Radiology-Trivia-Walkthrough.mp4 > walkthroughs/combined.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
