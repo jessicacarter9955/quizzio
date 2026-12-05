@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wordweaver/main.dart';
 import 'package:wordweaver/radiology_online.dart';
 import 'package:wordweaver/radiology_invites.dart';
+import 'package:wordweaver/radiology_avatar.dart';
 import 'package:wordweaver/radiology_theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -37,6 +38,15 @@ void main(){
  test('Expanded bank has unique valid questions and 2–4 answers round-trip',(){expect(defaultQuestions.length,greaterThanOrEqualTo(50));expect(defaultQuestions.map((q)=>q.id).toSet().length,defaultQuestions.length);for(final q in defaultQuestions){expect(Q.fromJson(q.toJson()).answer,q.answer);}for(final n in [2,3,4]){final q=Q('x','Test',List.generate(n,(i)=>'Answer $i'),n-1,'Explanation');expect(Q.fromJson(q.toJson()).options.length,n);}});
  test('Opaque invitations round trip and reject arbitrary hosts',(){const code='t-0123456789abcdef01234567';expect(parseInviteCode(inviteLink(code)),code);expect(parseInviteCode(code.substring(2)),code);expect(parseInviteCode('https://untrusted.example/i/0123456789abcdef01234567'),isNull);});
  test('HTTPS invitation links round-trip and reject malformed codes',(){const code='group-11111111-1111-4111-8111-111111111111';expect(parseInviteCode(inviteLink(code)),code);expect(parseInviteCode('Join me!\n${inviteLink(code)}\nSee you!'),code);expect(parseInviteCode('radiologytrivia://duel/$code'),code);expect(parseInviteCode('https://evil.example/?code=$code'),isNull);expect(parseInviteCode('group-invalid'),isNull);});
+ test('Shortener outage preserves code; foreign destination is rejected',() async{
+  const code='t-0123456789abcdef01234567';
+  final offline=MockClient((_)async=>http.Response('Error: unavailable',503));
+  expect(await shortenInvite(offline,code),code);
+  expect(await resolveSharedInvite(offline,'Join my challenge!\nInvitation code: $code\nPaste the code.'),code);
+  final foreign=MockClient((_)async=>http.Response('https://evil.example/i/0123456789abcdef01234567',200));
+  expect(await resolveSharedInvite(foreign,'https://is.gd/RadInv'),isNull);
+  offline.close();foreign.close();
+ });
  test('Excel question pack imports with matching schema',(){
  final workbook=xls.Excel.createExcel();
  final sheet=workbook['Questions'];
@@ -110,6 +120,16 @@ void main(){
    'host_name':'Sophia','host_photo':hostPhoto,'participants':[{'name':'Sophia','photo':hostPhoto,'you':host,'player_code':'host','status':host&&done?'completed':'accepted','score':host&&done?2:null,'answered':host?idx:0},if(joined>1){'name':'Alex','photo':guestPhoto,'you':!host,'player_code':'guest','status':!host&&done?'completed':idx>0?'in_progress':'accepted','score':!host&&done?2:null,'answered':idx}],
    'results':done?[{'rank':1,'you':true,'player_code':host?'host':'guest','score':2,'elapsed_ms':4000}]:[]};
   final client=MockClient((request)async{
+   if(request.url.host=='is.gd'){
+    expect(request.headers.containsKey('Authorization'),isFalse);
+    if(request.url.path=='/create.php'){
+     final target=request.url.queryParameters['url'];
+     expect(target,anyOf(inviteLink('t-$groupToken'),inviteLink('t-$personalToken')));
+     return http.Response(target==inviteLink('t-$groupToken')?'https://is.gd/RadGrp':'https://is.gd/RadInv',200);
+    }
+    expect(request.url.path,'/forward.php');expect(request.url.queryParameters['shorturl'],'https://is.gd/RadInv');
+    return http.Response(inviteLink('t-$personalToken'),200);
+   }
    final body=jsonDecode(request.body) as Map;final op=body['op'];final path=request.url.path;
    dynamic res;
    if(path.contains('/auth/')){res={'access_token':'widget-test','expires_in':3600};}
@@ -132,12 +152,12 @@ void main(){
   Future<void> tap(Finder f)async{if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,180,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.pumpAndSettle();await tester.tap(f);await tester.pumpAndSettle();}
   Future<void> shot(String n)async{expect(tester.takeException(),isNull);if(['33-personal-invite','34-accept-invitation','36-group-ranking','47-participants'].contains(n)){await tester.runAsync(()async{for(final photo in [hostPhoto,guestPhoto]){await precacheImage(MemoryImage(base64Decode(photo)),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();}await tester.runAsync(()=>capture(tester,n));}
   Future<void> login()async{await tap(find.text('or sign in with email'));await tester.enterText(find.byType(TextField).first,'qa@example.com');await tester.enterText(find.byType(TextField).at(1),'widget-test');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Sign in'));}
-  await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();expect(find.text('Sign out'),findsNothing);await shot('30-my-challenges');await tap(find.text('Create a challenge'));
+  await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();expect(find.text('Sign out'),findsNothing);await tester.runAsync(()=>precacheImage(const AssetImage('assets/images/rad_trophy.webp'),tester.element(find.byType(RadTrophy).first)));await tester.pumpAndSettle();final trophyImage=find.descendant(of:find.byType(RadTrophy),matching:find.byType(Image));expect(trophyImage,findsOneWidget);expect(tester.getSize(trophyImage),const Size(72,72));await shot('30-my-challenges');await tap(find.text('Create a challenge'));
   await tester.enterText(find.widgetWithText(TextField,'Quiz title'),'Radiographic Anatomy');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
   await tap(find.byIcon(Icons.remove_circle_outline));await shot('31-create-group');
-  await tap(find.text('Create challenge & generate link'));expect(find.text('Invite classmates'),findsOneWidget);await shot('32-group-lobby');expect(find.text('Generate personal invite'),findsNothing);await tap(find.text('Participants'));await shot('47-participants');await tap(find.text('Challenge overview'));await tap(find.text('Invite classmates'));await shot('48-invitations');await tap(find.text('View link'));expect(find.text(inviteLink('t-$groupToken')),findsOneWidget);
+  await tap(find.text('Create challenge & generate link'));expect(find.text('Invite classmates'),findsOneWidget);await shot('32-group-lobby');expect(find.text('Generate personal invite'),findsNothing);await tap(find.text('Participants'));await shot('47-participants');await tap(find.text('Challenge overview'));await tap(find.text('Invite classmates'));await shot('48-invitations');await tap(find.text('View link'));expect(find.text('https://is.gd/RadGrp'),findsOneWidget);expect(find.textContaining('vercel.app'),findsNothing);
   await tester.enterText(find.widgetWithText(TextField,'Participant name'),'Alex');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Generate personal invite'));expect(find.text('Invited • awaiting acceptance'),findsOneWidget);await tap(find.byTooltip('Share personal invitation'));await shot('33-personal-invite');await tester.pageBack();await tester.pumpAndSettle();expect(find.text('Share invitation'),findsNothing);
-  host=false;await tester.pumpWidget(app(inviteLink('t-$personalToken')));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);expect(find.text('Sign out'),findsNothing);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
+  host=false;await tester.pumpWidget(app('https://is.gd/RadInv'));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);expect(find.text('Sign out'),findsNothing);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
   await tap(find.text(pack[0]['option_a'].toString()));await tap(find.text(pack[1]['option_a'].toString()));expect(done,isTrue);expect(find.text('Quiz leaderboard'),findsOneWidget);await shot('36-group-ranking');
   await tap(find.text('Back to challenges'));expect(find.text('Radiographic Anatomy'),findsOneWidget);await shot('37-challenge-history');await tester.pumpWidget(const SizedBox.shrink());client.close();
  });
