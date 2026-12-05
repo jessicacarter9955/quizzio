@@ -1,0 +1,30 @@
+name: RadQuiz Supabase invitation smoke test
+on:
+  push:
+    branches: [feat/radiography-trivia]
+    paths:
+      - 'lib/radiology_invites.dart'
+      - 'supabase/functions/radquiz-invite/**'
+      - '.github/workflows/radquiz-invite-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-redirect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public redirect and fallback with synthetic token
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://tvqoztynpxtvfpeanhfv.supabase.co/functions/v1/radquiz-invite
+          test "$(curl -fsS --max-time 20 "$base/health")" = "RadQuiz invitation service ready"
+          token=0123456789abcdef01234567
+          status=$(curl -sS --max-time 20 -D headers.txt -o body.txt -w '%{http_code}' "$base/$token")
+          test "$status" = 302
+          tr -d '\r' < headers.txt | grep -iFx "location: radiologytrivia://duel/t-$token"
+          grep -F "t-$token" body.txt
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$base/not-a-token")" = 404
+          test "$(curl -sS --max-time 20 -X POST -o /dev/null -w '%{http_code}' "$base/$token")" = 405
+          echo "PASS: Supabase public invitation redirect, validation and fallback"

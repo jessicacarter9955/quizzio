@@ -38,11 +38,20 @@ void main(){
  test('Expanded bank has unique valid questions and 2–4 answers round-trip',(){expect(defaultQuestions.length,greaterThanOrEqualTo(50));expect(defaultQuestions.map((q)=>q.id).toSet().length,defaultQuestions.length);for(final q in defaultQuestions){expect(Q.fromJson(q.toJson()).answer,q.answer);}for(final n in [2,3,4]){final q=Q('x','Test',List.generate(n,(i)=>'Answer $i'),n-1,'Explanation');expect(Q.fromJson(q.toJson()).options.length,n);}});
  test('Opaque invitations round trip and reject arbitrary hosts',(){const code='t-0123456789abcdef01234567';expect(parseInviteCode(inviteLink(code)),code);expect(parseInviteCode(code.substring(2)),code);expect(parseInviteCode('https://untrusted.example/i/0123456789abcdef01234567'),isNull);});
  test('HTTPS invitation links round-trip and reject malformed codes',(){const code='group-11111111-1111-4111-8111-111111111111';expect(parseInviteCode(inviteLink(code)),code);expect(parseInviteCode('Join me!\n${inviteLink(code)}\nSee you!'),code);expect(parseInviteCode('radiologytrivia://duel/$code'),code);expect(parseInviteCode('https://evil.example/?code=$code'),isNull);expect(parseInviteCode('group-invalid'),isNull);});
+ test('Supabase invitations replace Vercel and retain legacy compatibility',(){
+  const code='t-0123456789abcdef01234567';
+  expect(Uri.parse(inviteLink(code)).host,inviteHost);
+  expect(Uri.parse(inviteLink(code)).path,'/functions/v1/radquiz-invite/0123456789abcdef01234567');
+  expect(inviteLink(code),isNot(contains('vercel.app')));
+  expect(parseInviteCode('https://radiology-trivia-invites.vercel.app/i/0123456789abcdef01234567'),code);
+  expect(parseInviteCode('https://$inviteHost/functions/v1/radquiz-invite/0123456789abcdef01234567?next=evil'),isNull);
+  expect(parseInviteCode('radiologytrivia://duel/$code'),code);
+ });
  test('Shortener outage preserves code; foreign destination is rejected',() async{
   const code='t-0123456789abcdef01234567';
   final offline=MockClient((_)async=>http.Response('Error: unavailable',503));
   expect(await shortenInvite(offline,code),code);
-  expect(await resolveSharedInvite(offline,'Join my challenge!\nInvitation code: $code\nPaste the code.'),code);
+  expect(await resolveSharedInvite(offline,'Join my challenge!\nhttps://is.gd/RadInv\nInvitation code: $code\nPaste the code.'),code);
   final foreign=MockClient((_)async=>http.Response('https://evil.example/i/0123456789abcdef01234567',200));
   expect(await resolveSharedInvite(foreign,'https://is.gd/RadInv'),isNull);
   offline.close();foreign.close();
