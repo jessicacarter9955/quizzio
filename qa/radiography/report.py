@@ -15,7 +15,7 @@ c.setFillColorRGB(1,1,1);c.setFont('Helvetica-Bold',28);c.drawString(35,h-50,'Ra
 c.setFont('Helvetica',14);c.drawString(35,h-78,'Functional and visual QA')
 c.setFillColorRGB(.13,.17,.24);c.setFont('Helvetica-Bold',17);c.drawString(35,h-160,f'{len(files)} / {expected} real UI captures')
 c.setFont('Helvetica',11)
-for i,line in enumerate(['Global login-style blue gradient on every app screen.','Exam: optional timer, solutions only at submission.','Competitive: two-player local match, same questions, timed.','Default 60 seconds; minimum 5 seconds per question.','Online matches and explicit cloud backups use isolated Supabase RPC; device E2E pending.','Evidence: Flutter widget renderer; not a physical device.','Commit: '+os.environ.get('GITHUB_SHA','local')[:12]]):
+for i,line in enumerate(['Global login-style blue gradient on every app screen.','Exam: optional timer, immediate answer feedback.','Competitive: two-player local match, same questions, timed.','Default 60 seconds; minimum 5 seconds per question.','Online matches and explicit cloud backups use isolated Supabase RPC; device E2E pending.','Evidence: Flutter widget renderer; not a physical device.','Commit: '+os.environ.get('GITHUB_SHA','local')[:12]]):
  c.drawString(35,h-195-i*22,line)
 c.showPage()
 for f in files:

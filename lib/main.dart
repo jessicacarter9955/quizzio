@@ -442,7 +442,8 @@ class _QuizScreenState extends State<QuizScreen>{
  int index=0,player=0,remaining=0;bool finished=false,handoff=false,locked=false,timedOut=false,committed=false;
  final answers=[<int,int>{},<int,int>{}];final elapsed=[0,0];Timer? timer;final clock=Stopwatch();
  String t(String k)=>widget.t(k);
- bool get reveal=>!widget.exam&&!widget.competitive;
+ bool get reveal=>true;
+ bool get explain=>!widget.exam&&!widget.competitive;
  String get mode=>widget.competitive?'duel':widget.exam?'exam':'review';
  int score(int p)=>answers[p].entries.where((e)=>widget.qs[e.key].answer==e.value).length;
  @override void initState(){super.initState();beginQuestion();}
@@ -452,7 +453,7 @@ class _QuizScreenState extends State<QuizScreen>{
  if(widget.seconds!=null)timer=Timer.periodic(const Duration(seconds:1),(_){
  if(!mounted||locked||finished||handoff)return;
  final next=(widget.seconds!-clock.elapsed.inSeconds).clamp(0,remaining-1).toInt();
- if(next<=0){setState((){remaining=0;timedOut=true;lock();});if(!reveal)advance();}else{setState(()=>remaining=next);}
+ if(next<=0){setState((){remaining=0;timedOut=true;lock();});if(widget.exam||widget.competitive)advance();}else{setState(()=>remaining=next);}
  });
  }
  void lock(){if(locked)return;timer?.cancel();clock.stop();final ms=widget.seconds==null?clock.elapsedMilliseconds:clock.elapsedMilliseconds.clamp(0,widget.seconds!*1000).toInt();elapsed[player]+=timedOut?(widget.seconds??0)*1000:ms;locked=true;}
@@ -479,13 +480,13 @@ class _QuizScreenState extends State<QuizScreen>{
  const SizedBox(height:24),Text(q.question,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600)),const SizedBox(height:28),
  for(int i=0;i<q.options.length;i++)Padding(padding:const EdgeInsets.only(bottom:13),child:OutlinedButton(onPressed:locked?null:()=>choose(i),style:OutlinedButton.styleFrom(backgroundColor:optionColor(i,q,selected),disabledBackgroundColor:optionColor(i,q,selected),foregroundColor:optionTextColor(i,q,selected),disabledForegroundColor:optionTextColor(i,q,selected),side:BorderSide.none,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),padding:const EdgeInsets.symmetric(horizontal:16,vertical:20)),child:Row(children:[Expanded(child:Text(q.options[i],textAlign:TextAlign.center,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),if(reveal&&locked&&i==q.answer)const Icon(Icons.check_circle,color:Colors.white)else if(reveal&&locked&&selected==i)const Icon(Icons.cancel,color:Colors.white)]))),
  if(timedOut)Text(t('timeout'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
- if(reveal&&locked)Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.17),borderRadius:BorderRadius.circular(16)),child:Text(q.explanation,style:const TextStyle(color:Colors.white,height:1.5))),
+ if(explain&&locked)Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.17),borderRadius:BorderRadius.circular(16)),child:Text(q.explanation,style:const TextStyle(color:Colors.white,height:1.5))),
  const SizedBox(height:20),
  SizedBox(height:51,child:FilledButton(onPressed:(selected!=null||locked)?advance:null,style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:blue,disabledBackgroundColor:Colors.white38,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:Text(t(index==widget.qs.length-1?'finish':'next')))),
  if(!locked&&!widget.competitive)TextButton(onPressed:advance,child:Text(t('skip'),style:const TextStyle(color:Colors.white)))
  ]))));
  }
- Color optionColor(int i,Q q,int? selected){if(reveal&&locked&&i==q.answer)return const Color(0xff009e48);if(selected==i)return reveal&&locked?const Color(0xffd92338):const Color(0xffc9e6ff);return Colors.white;}
+ Color optionColor(int i,Q q,int? selected){if(reveal&&locked&&i==q.answer)return const Color(0xff2873d9);if(selected==i)return reveal&&locked?const Color(0xffd92338):const Color(0xffc9e6ff);return Colors.white;}
  Color optionTextColor(int i,Q q,int? selected)=>reveal&&locked&&(i==q.answer||selected==i)?Colors.white:blue;
  Widget results(BuildContext context){
  final a=score(0),b=score(1);
@@ -497,8 +498,8 @@ class _QuizScreenState extends State<QuizScreen>{
  const SizedBox(height:22),
  ...widget.qs.asMap().entries.map((e)=>Padding(padding:const EdgeInsets.only(bottom:12),child:panel([
  Row(children:[Icon(answers[0][e.key]==e.value.answer?Icons.check_circle:Icons.cancel,color:answers[0][e.key]==e.value.answer?const Color(0xff16835a):const Color(0xffd84c53)),const SizedBox(width:10),Expanded(child:Text(e.value.question,style:const TextStyle(fontWeight:FontWeight.w600))),IconButton(tooltip:t(widget.isSaved(e.value)?'unsave':'save'),onPressed:()=>bookmark(e.value),icon:Icon(widget.isSaved(e.value)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900)))]),
- Text('${t('youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}'),if(widget.competitive)Text('${t('player2')}: ${answers[1][e.key]==null?t('unanswered'):e.value.options[answers[1][e.key]!]}'),
- Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff16835a),fontWeight:FontWeight.w600)),
+ Text('${t(widget.competitive?'player1':'youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}',style:TextStyle(color:answers[0][e.key]==e.value.answer?const Color(0xff2873d9):const Color(0xffd92338),fontWeight:FontWeight.w600)),if(widget.competitive)Text('${t('player2')}: ${answers[1][e.key]==null?t('unanswered'):e.value.options[answers[1][e.key]!]}',style:TextStyle(color:answers[1][e.key]==e.value.answer?const Color(0xff2873d9):const Color(0xffd92338),fontWeight:FontWeight.w600)),
+ Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff2873d9),fontWeight:FontWeight.w600)),
  if(e.value.explanation.isNotEmpty)Text(e.value.explanation)
  ]))),
  const SizedBox(height:8)
