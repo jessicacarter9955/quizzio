@@ -75,7 +75,7 @@ void main(){
  Future<void> shot(String name)async{expect(tester.takeException(),isNull);
   if(['05-review-feedback','38-wrong-feedback','12-exam-question','13-exam-timeout-next','16-player-one','18-player-two'].contains(name)){
    final buttons=tester.widgetList<OutlinedButton>(find.byType(OutlinedButton));
-   final colors=buttons.map((b)=>b.style?.disabledBackgroundColor?.resolve({WidgetState.disabled})).toList();
+   final colors=buttons.map((b)=>b.style?.backgroundColor?.resolve({WidgetState.disabled})).toList();
    expect(colors,contains(const Color(0xff009e48)),reason:'Correct answer must be green in $name');
    expect(colors,isNot(contains(const Color(0xff2873d9))),reason:'No blue correct-answer regression');
    if(['38-wrong-feedback','13-exam-timeout-next','18-player-two'].contains(name))expect(colors,contains(const Color(0xffd92338)),reason:'Incorrect answer must be red in $name');
