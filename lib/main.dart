@@ -486,7 +486,7 @@ class _QuizScreenState extends State<QuizScreen>{
  if(!locked&&!widget.competitive)TextButton(onPressed:advance,child:Text(t('skip'),style:const TextStyle(color:Colors.white)))
  ]))));
  }
- Color optionColor(int i,Q q,int? selected){if(reveal&&locked&&i==q.answer)return const Color(0xff2873d9);if(selected==i)return reveal&&locked?const Color(0xffd92338):const Color(0xffc9e6ff);return Colors.white;}
+ Color optionColor(int i,Q q,int? selected){if(reveal&&locked&&i==q.answer)return const Color(0xff009e48);if(selected==i)return reveal&&locked?const Color(0xffd92338):const Color(0xffc9e6ff);return Colors.white;}
  Color optionTextColor(int i,Q q,int? selected)=>reveal&&locked&&(i==q.answer||selected==i)?Colors.white:blue;
  Widget results(BuildContext context){
  final a=score(0),b=score(1);
@@ -498,8 +498,8 @@ class _QuizScreenState extends State<QuizScreen>{
  const SizedBox(height:22),
  ...widget.qs.asMap().entries.map((e)=>Padding(padding:const EdgeInsets.only(bottom:12),child:panel([
  Row(children:[Icon(answers[0][e.key]==e.value.answer?Icons.check_circle:Icons.cancel,color:answers[0][e.key]==e.value.answer?const Color(0xff16835a):const Color(0xffd84c53)),const SizedBox(width:10),Expanded(child:Text(e.value.question,style:const TextStyle(fontWeight:FontWeight.w600))),IconButton(tooltip:t(widget.isSaved(e.value)?'unsave':'save'),onPressed:()=>bookmark(e.value),icon:Icon(widget.isSaved(e.value)?Icons.bookmark:Icons.bookmark_border,color:const Color(0xffe2b900)))]),
- Text('${t(widget.competitive?'player1':'youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}',style:TextStyle(color:answers[0][e.key]==e.value.answer?const Color(0xff2873d9):const Color(0xffd92338),fontWeight:FontWeight.w600)),if(widget.competitive)Text('${t('player2')}: ${answers[1][e.key]==null?t('unanswered'):e.value.options[answers[1][e.key]!]}',style:TextStyle(color:answers[1][e.key]==e.value.answer?const Color(0xff2873d9):const Color(0xffd92338),fontWeight:FontWeight.w600)),
- Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff2873d9),fontWeight:FontWeight.w600)),
+ Text('${t(widget.competitive?'player1':'youranswer')}: ${answers[0][e.key]==null?t('unanswered'):e.value.options[answers[0][e.key]!]}',style:TextStyle(color:answers[0][e.key]==e.value.answer?const Color(0xff009e48):const Color(0xffd92338),fontWeight:FontWeight.w600)),if(widget.competitive)Text('${t('player2')}: ${answers[1][e.key]==null?t('unanswered'):e.value.options[answers[1][e.key]!]}',style:TextStyle(color:answers[1][e.key]==e.value.answer?const Color(0xff009e48):const Color(0xffd92338),fontWeight:FontWeight.w600)),
+ Text('${t('correct')}: ${e.value.options[e.value.answer]}',style:const TextStyle(color:Color(0xff009e48),fontWeight:FontWeight.w600)),
  if(e.value.explanation.isNotEmpty)Text(e.value.explanation)
  ]))),
  const SizedBox(height:8)
