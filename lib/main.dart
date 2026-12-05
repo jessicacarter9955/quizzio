@@ -320,13 +320,13 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Container(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x32000000),offset:Offset(0,10),blurRadius:15,spreadRadius:-3)]),height:140,width:double.infinity,child:Material(type:MaterialType.transparency,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Padding(padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("mode")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))]))))),
  Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white,border:Border.all(color:Colors.white70)),child:Icon(icon,color:blue,size:19)));
- Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==3?null:index,self:index==3,photo:index==3?OnlineScreen.profile['avatar_png']?.toString():null,size:size);
+ Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==-1?null:index,self:index==-1,photo:index==-1?OnlineScreen.profile['avatar_png']?.toString():null,size:size);
  Widget rank(BuildContext c){
  final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
  final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
  final factor=[1,3,7][period];
- final remote=classroom?['students'] as List?;final sample=remote==null?[('Sophia',2550*factor,1),('Dylan',2420*factor,0),('Austin',2110*factor,2),('Amelia',1970*factor,4),('Liliana',1965*factor,5),('Thomas',1840*factor,6),('Ariana',1802*factor,7)]:remote.map((v)=>(v['name'].toString(),(v[['today_points','week_points','points'][period]] as num).toInt(),(v['portrait'] as num).toInt())).toList();
- final user=(t('you'),points,3);
+ final remote=classroom?['students'] as List?;final sample=remote==null?[('Sophia',2550*factor,0),('Dylan',2420*factor,1),('Austin',2110*factor,2),('Amelia',1970*factor,3),('Liliana',1965*factor,4),('Thomas',1840*factor,5),('Ariana',1802*factor,7)]:remote.map((v)=>(v['name'].toString(),(v[['today_points','week_points','points'][period]] as num).toInt(),(v['portrait'] as num).toInt())).toList();
+ final user=(t('you'),points,-1);
  final standings=[...sample,user]..sort((a,b)=>b.$2.compareTo(a.$2));
  final userRank=standings.indexOf(user)+1;
  return ListView(padding:const EdgeInsets.fromLTRB(24,47,24,14),children:[

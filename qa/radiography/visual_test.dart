@@ -101,17 +101,20 @@ void main(){
  testWidgets('Group challenge UI contract: create, share, accept, resume and finish', (tester) async {
   tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
   addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-  const mid='11111111-1111-4111-8111-111111111111',iid='22222222-2222-4222-8222-222222222222';
+  const mid='11111111-1111-4111-8111-111111111111',iid='22222222-2222-4222-8222-222222222222',groupToken='0123456789abcdef01234567',personalToken='abcdef0123456789abcdef01';
+  final hostPhoto=base64Encode(File('assets/images/rad_sample_0.jpg').readAsBytesSync());final guestPhoto=base64Encode(File('assets/images/rad_sample_1.jpg').readAsBytesSync());
   var host=true,created=false,invited=false,done=false,idx=0;var joined=1;
   final pack=starter.map((q)=>q.toJson()).toList();
   Map<String,dynamic> lobby()=>{'id':mid,'title':'Radiographic Anatomy','total':2,'seconds':60,'capacity':5,'host':host,'joined':joined,'completed':done?1:0,'done':done,'index':idx,
    'invites':host&&invited?[{'id':iid,'label':'Alex','status':joined>1?'accepted':'pending'}]:[],
-   'participants':[{'name':'Host','you':host,'player_code':'host','status':host&&done?'completed':'accepted','score':host&&done?2:null,'answered':host?idx:0},if(joined>1){'name':'Alex','you':!host,'player_code':'guest','status':!host&&done?'completed':idx>0?'in_progress':'accepted','score':!host&&done?2:null,'answered':idx}],
+   'host_name':'Sophia','host_photo':hostPhoto,'participants':[{'name':'Sophia','photo':hostPhoto,'you':host,'player_code':'host','status':host&&done?'completed':'accepted','score':host&&done?2:null,'answered':host?idx:0},if(joined>1){'name':'Alex','photo':guestPhoto,'you':!host,'player_code':'guest','status':!host&&done?'completed':idx>0?'in_progress':'accepted','score':!host&&done?2:null,'answered':idx}],
    'results':done?[{'rank':1,'you':true,'player_code':host?'host':'guest','score':2,'elapsed_ms':4000}]:[]};
   final client=MockClient((request)async{
    final body=jsonDecode(request.body) as Map;final op=body['op'];final path=request.url.path;
    dynamic res;
    if(path.contains('/auth/')){res={'access_token':'widget-test','expires_in':3600};}
+   else if(path.endsWith('_profile')){res={'display_name':host?'Sophia':'Alex','avatar_png':host?hostPhoto:guestPhoto};}
+   else if(path.endsWith('_short_invite')){if(op=='create'){res={'code':body['kind']=='invite'?personalToken:groupToken};}else{expect(body['code'],personalToken);res={'target_code':'invite-$iid'};}}
    else if(path.endsWith('_lobby')){
     if(op=='list'){res={'groups':created?[{'id':mid,'title':'Radiographic Anatomy','host':host,'joined':joined,'completed':done?1:0}]:[]};}
     else if(op=='invite'){expect(body['payload']['label'],'Alex');invited=true;res={'invite_id':iid};}
@@ -127,15 +130,25 @@ void main(){
   String tr(String k)=>{'online':'Online challenge','apple':'Continue with Apple','google':'Continue with Google','facebook':'Continue with Facebook','continue':'Continue with','phone':'or sign in via phone number','terms':'Terms and privacy policy'}[k]??k;
   Widget app(String? link)=>RepaintBoundary(key:const ValueKey('capture'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:ThemeData(fontFamily:'Poppins',scaffoldBackgroundColor:Colors.transparent,appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,foregroundColor:Colors.white)),builder:(_,child)=>DecoratedBox(decoration:const BoxDecoration(gradient:radiologyBackground),child:child),home:OnlineScreen(key:ValueKey(link??'host'),questions:pack,t:tr,testClient:client,initialInvite:link)));
   Future<void> tap(Finder f)async{if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,180,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(f);await tester.pumpAndSettle();await tester.tap(f);await tester.pumpAndSettle();}
-  Future<void> shot(String n)async{expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,n));}
+  Future<void> shot(String n)async{expect(tester.takeException(),isNull);if(['33-personal-invite','34-accept-invitation','36-group-ranking','47-participants'].contains(n)){await tester.runAsync(()async{for(final photo in [hostPhoto,guestPhoto]){await precacheImage(MemoryImage(base64Decode(photo)),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();}await tester.runAsync(()=>capture(tester,n));}
   Future<void> login()async{await tap(find.text('or sign in with email'));await tester.enterText(find.byType(TextField).first,'qa@example.com');await tester.enterText(find.byType(TextField).at(1),'widget-test');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Sign in'));}
   await tester.pumpWidget(app(null));await tester.pumpAndSettle();await login();expect(find.text('Sign out'),findsNothing);await shot('30-my-challenges');await tap(find.text('Create a challenge'));
   await tester.enterText(find.widgetWithText(TextField,'Quiz title'),'Radiographic Anatomy');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();
   await tap(find.byIcon(Icons.remove_circle_outline));await shot('31-create-group');
-  await tap(find.text('Create challenge & generate link'));expect(find.text('Invite classmates'),findsOneWidget);await shot('32-group-lobby');expect(find.text('Generate personal invite'),findsNothing);await tap(find.text('Participants'));await shot('47-participants');await tap(find.text('Challenge overview'));await tap(find.text('Invite classmates'));await shot('48-invitations');await tap(find.text('View link'));expect(find.text(inviteLink('group-$mid')),findsOneWidget);
+  await tap(find.text('Create challenge & generate link'));expect(find.text('Invite classmates'),findsOneWidget);await shot('32-group-lobby');expect(find.text('Generate personal invite'),findsNothing);await tap(find.text('Participants'));await shot('47-participants');await tap(find.text('Challenge overview'));await tap(find.text('Invite classmates'));await shot('48-invitations');await tap(find.text('View link'));expect(find.text(inviteLink('t-$groupToken')),findsOneWidget);
   await tester.enterText(find.widgetWithText(TextField,'Participant name'),'Alex');await tester.testTextInput.receiveAction(TextInputAction.done);await tester.pumpAndSettle();await tap(find.text('Generate personal invite'));expect(find.text('Invited • awaiting acceptance'),findsOneWidget);await tap(find.byTooltip('Share personal invitation'));await shot('33-personal-invite');await tester.pageBack();await tester.pumpAndSettle();expect(find.text('Share invitation'),findsNothing);
-  host=false;await tester.pumpWidget(app(inviteLink('invite-$iid')));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);expect(find.text('Sign out'),findsNothing);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
+  host=false;await tester.pumpWidget(app(inviteLink('t-$personalToken')));await tester.pumpAndSettle();await login();expect(find.text('You are invited!'),findsOneWidget);expect(find.text('Sign out'),findsNothing);await shot('34-accept-invitation');await tap(find.text('Accept invitation'));await tap(find.text('Start group quiz'));await shot('35-online-question');
   await tap(find.text(pack[0]['option_a'].toString()));await tap(find.text(pack[1]['option_a'].toString()));expect(done,isTrue);expect(find.text('Quiz leaderboard'),findsOneWidget);await shot('36-group-ranking');
   await tap(find.text('Back to challenges'));expect(find.text('Radiographic Anatomy'),findsOneWidget);await shot('37-challenge-history');await tester.pumpWidget(const SizedBox.shrink());client.close();
+ });
+ testWidgets('Persisted sample classroom illustrates actual stored study activity', (tester) async {
+  tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
+  addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+  final fixture=Map<String,dynamic>.from(jsonDecode(File('qa/radiography/sample_classroom_snapshot.json').readAsStringSync()) as Map);
+  await tester.pumpWidget(RepaintBoundary(key:const ValueKey('capture'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:ThemeData(fontFamily:'Poppins',scaffoldBackgroundColor:Colors.transparent,appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,foregroundColor:Colors.white)),builder:(_,child)=>DecoratedBox(decoration:const BoxDecoration(gradient:radiologyBackground),child:child),home:SampleClassroomScreen(bank:defaultQuestions,study:Map<String,dynamic>.from(fixture['study'] as Map),classroom:Map<String,dynamic>.from(fixture['classroom'] as Map)))));
+  await tester.pumpAndSettle();await tester.runAsync(()async{for(int i=0;i<8;i++){await precacheImage(AssetImage('assets/images/rad_sample_$i.jpg'),tester.element(find.byKey(const ValueKey('capture'))));}});await tester.pumpAndSettle();
+  expect(find.text('Illustrative student activity'),findsOneWidget);await tester.runAsync(()=>capture(tester,'49-sample-study'));
+  final heading=find.text('Group activity');if(heading.evaluate().isEmpty)await tester.scrollUntilVisible(heading,250,scrollable:find.byType(Scrollable).first);await tester.ensureVisible(heading);await tester.pumpAndSettle();
+  await tester.drag(find.byType(Scrollable).first,const Offset(0,-320));await tester.pumpAndSettle();expect(tester.takeException(),isNull);await tester.runAsync(()=>capture(tester,'50-sample-group-activity'));
  });
 }
