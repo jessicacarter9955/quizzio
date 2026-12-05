@@ -19,7 +19,6 @@ import 'package:share_plus/share_plus.dart';
 part 'radiology_question_bank.dart';
 part 'radiology_collections.dart';
 part 'radiology_stats_widgets.dart';
-part 'radiology_sample_classroom.dart';
 
 void main() => runApp(const RadQuizApp(enableLinks:true));
 const pink=Color(0xffef6391);
@@ -158,7 +157,7 @@ class RadQuizApp extends StatefulWidget {
 class _RadQuizAppState extends State<RadQuizApp>{
  String lang='en';
  bool signed=false;
- final cloud=StudyCloud();String? studyOwner;String cloudStatus='On this device';Map<String,dynamic>? classroom;Timer? syncDebounce;bool switchingStudy=false;
+ final cloud=StudyCloud();String? studyOwner;String cloudStatus='On this device';Timer? syncDebounce;bool switchingStudy=false;
  int tab=2,period=0;
  List<Q> questions=[...defaultQuestions],wrong=[],bookmarks=[];
  List<StudyQuiz> collections=[];int questionPage=0,libraryPage=0;
@@ -192,7 +191,7 @@ class _RadQuizAppState extends State<RadQuizApp>{
  return qs;
  }
  Future<void> loadCloudCatalogue()async{
- try{final remote=await cloud.publicRead('radiology_trivia_catalogue');final sample=await cloud.publicRead('radiology_trivia_sample_classroom');if(!mounted)return;final bank=decodePack(jsonEncode(remote));setState((){questions=mergeQuestions(bank,questions);classroom=sample;});}catch(_){/* Offline bank is bundled; never claim cloud loaded. */}
+ try{final remote=await cloud.publicRead('radiology_trivia_catalogue');if(!mounted)return;final bank=decodePack(jsonEncode(remote));setState((){questions=mergeQuestions(bank,questions);});}catch(_){/* Offline bank is bundled; never claim cloud loaded. */}
  }
  String localKey(String key)=>studyOwner==null?key:'rad.account.$studyOwner.$key';
  Map<String,dynamic> emptyStudy()=>{'schema_version':1,'questions':defaultQuestions.map((q)=>q.toJson()).toList(),'bookmarks':[],'wrong':[],'scores':[],'recall':{},'quizzes':[]};
@@ -274,8 +273,8 @@ class _RadQuizAppState extends State<RadQuizApp>{
  final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.quizzes'),jsonEncode(restoredQuizzes.map((v)=>v.toJson()).toList()));await p.setString(localKey('rad.pack'),pack);await p.setString(localKey('rad.bookmarks'),jsonEncode(saved.map((q)=>q.toJson()).toList()));await p.setStringList(localKey('rad.wrong'),bad);await p.setString(localKey('rad.scores'),jsonEncode(histories));await p.setString(localKey('rad.recall'),jsonEncode(progress.map((k,e)=>MapEntry(k,e.toJson()))));
  if(mounted)setState((){questions=mergeQuestions(qs,defaultQuestions);collections=restoredQuizzes;rawPack=pack;bookmarks=saved;wrong=qs.where((q)=>bad.contains(q.id)).toList();scores=histories;recall=progress;});
  }
- OnlineScreen onlineScreen({String? initialInvite,StudyQuiz? quiz,bool accountOnly=false})=>OnlineScreen(questions:(quiz?.questions??questions).map((q)=>q.toJson()).toList(),t:t,initialInvite:initialInvite,initialTitle:quiz?.title,accountOnly:accountOnly,exportProgress:exportProgress,restoreProgress:restoreProgress,onStudyAccount:setStudyAccount);
- Future<void> openOnline(BuildContext c,{StudyQuiz? quiz,bool accountOnly=false})async{await navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(quiz:quiz,accountOnly:accountOnly)));}
+ OnlineScreen onlineScreen({String? initialInvite,StudyQuiz? quiz,bool accountOnly=false,bool leaderboardOnly=false})=>OnlineScreen(questions:(quiz?.questions??questions).map((q)=>q.toJson()).toList(),t:t,initialInvite:initialInvite,initialTitle:quiz?.title,accountOnly:accountOnly,leaderboardOnly:leaderboardOnly,exportProgress:exportProgress,restoreProgress:restoreProgress,onStudyAccount:setStudyAccount);
+ Future<void> openOnline(BuildContext c,{StudyQuiz? quiz,bool accountOnly=false,bool leaderboardOnly=false})async{await navKey.currentState?.push<void>(MaterialPageRoute(builder:(_)=>onlineScreen(quiz:quiz,accountOnly:accountOnly,leaderboardOnly:leaderboardOnly)));}
  Future<void> saveCollection(StudyQuiz quiz)async{final merged=mergeQuestions(questions,quiz.questions);final next=[...collections.where((v)=>v.id!=quiz.id),quiz];final raw=jsonEncode({'schema_version':1,'questions':merged.map((q)=>q.toJson()).toList()});final p=await SharedPreferences.getInstance();await p.setString(localKey('rad.pack'),raw);await p.setString(localKey('rad.quizzes'),jsonEncode(next.map((v)=>v.toJson()).toList()));if(mounted)setState((){collections=next;questions=merged;rawPack=raw;});queueStudy();}
  Future<void> createCollection(BuildContext c)async{final quiz=await Navigator.of(c).push<StudyQuiz>(MaterialPageRoute(builder:(_)=>QuizCollectionEditor(bank:questions,t:t)));if(quiz!=null&&mounted)await saveCollection(quiz);}
  void openCollections(BuildContext c){Navigator.of(c).push<void>(MaterialPageRoute(builder:(inner)=>StatefulBuilder(builder:(inner,refresh)=>Scaffold(appBar:AppBar(title:const Text('My quizzes')),body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[primaryAction('Create quiz',()async{await createCollection(inner);if(inner.mounted)refresh((){});},Icons.add),const SizedBox(height:12),primaryAction('Import quiz (JSON)',()async{await importPack(inner);if(inner.mounted)refresh((){});},Icons.file_open),const SizedBox(height:20),if(collections.isEmpty)gradientPanel([const Text('Create a quiz from your question bank or add your own questions.',style:TextStyle(color:Colors.white))]),for(final quiz in collections)Padding(padding:const EdgeInsets.only(bottom:12),child:collectionCard(inner,quiz))]))))));}
@@ -320,37 +319,20 @@ class _RadQuizAppState extends State<RadQuizApp>{
  Container(decoration:BoxDecoration(gradient:LinearGradient(colors:colors),borderRadius:BorderRadius.circular(25),boxShadow:const [BoxShadow(color:Color(0x32000000),offset:Offset(0,10),blurRadius:15,spreadRadius:-3)]),height:140,width:double.infinity,child:Material(type:MaterialType.transparency,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(25),child:Padding(padding:const EdgeInsets.fromLTRB(19,17,19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(width:35,height:35,decoration:BoxDecoration(border:Border.all(color:Colors.white54),borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:Colors.white,size:21)),const Spacer(),Text('${t("mode")} $n',maxLines:1,style:const TextStyle(color:Colors.white70,fontSize:15,height:1.15)),SizedBox(height:32,width:double.infinity,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(t(key),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w600))))]))))),
  Positioned(top:-36,right:19,child:IgnorePointer(child:SizedBox(width:104,height:100,child:CustomPaint(painter:RadCardArt(n)))))]));
  Widget roundAction(IconData icon,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(30),child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white,border:Border.all(color:Colors.white70)),child:Icon(icon,color:blue,size:19)));
- Widget avatar(int index,double size)=>RadAvatar(identity:'sample-$index',sampleIndex:index==-1?null:index,self:index==-1,photo:index==-1?OnlineScreen.profile['avatar_png']?.toString():null,size:size);
  Widget rank(BuildContext c){
- final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
- final points=filtered.where((s)=>s['mode']=='duel').fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
- final factor=[1,3,7][period];
- final remote=classroom?['students'] as List?;final sample=remote==null?[('Sophia',2550*factor,0),('Dylan',2420*factor,1),('Austin',2110*factor,2),('Amelia',1970*factor,3),('Liliana',1965*factor,4),('Thomas',1840*factor,5),('Ariana',1802*factor,7)]:remote.map((v)=>(v['name'].toString(),(v[['today_points','week_points','points'][period]] as num).toInt(),(v['portrait'] as num).toInt())).toList();
- final user=(t('you'),points,-1);
- final standings=[...sample,user]..sort((a,b)=>b.$2.compareTo(a.$2));
- final userRank=standings.indexOf(user)+1;
- return ListView(padding:const EdgeInsets.fromLTRB(24,47,24,14),children:[
- Text(t('rank'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:15),
+ final now=DateTime.now();final filtered=scores.where((s){final d=DateTime.tryParse(s['date'].toString());return d!=null&&s['mode']=='duel'&&(period==2||(period==0?d.year==now.year&&d.month==now.month&&d.day==now.day:now.difference(d).inDays<7));}).toList();
+ final points=filtered.fold<int>(0,(a,s)=>a+(s['score'] as int)*100);
+ return ListView(padding:const EdgeInsets.fromLTRB(24,47,24,24),children:[
+ Text(t('rank'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w600)),const SizedBox(height:18),
+ primaryAction('Online leaderboard',()=>openOnline(c,leaderboardOnly:true),Icons.emoji_events_outlined),
+ const SizedBox(height:24),const Text('Your competitive progress',style:TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:12),
  Row(children:List.generate(3,(i)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),child:InkWell(onTap:()=>setState(()=>period=i),borderRadius:BorderRadius.circular(24),child:Container(height:35,alignment:Alignment.center,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),color:period==i?Colors.white:Colors.white.withValues(alpha:.12),border:Border.all(color:Colors.white70,width:1.6)),child:Text(t(['today','week','all'][i]),maxLines:1,style:TextStyle(fontSize:12,fontWeight:FontWeight.w500,color:period==i?blue:Colors.white)))))))),
- const SizedBox(height:22),
- Row(crossAxisAlignment:CrossAxisAlignment.center,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[podium(2,standings[1],const Color(0xffaaaab0),67),podium(1,standings[0],const Color(0xfff0b900),108),podium(3,standings[2],const Color(0xffad8650),67)]),
- const SizedBox(height:22),
- rankRow(userRank,user,true),
- const SizedBox(height:9),
- ...standings.asMap().entries.where((e)=>e.key>=3&&e.value!=user).map((e)=>Padding(padding:const EdgeInsets.only(bottom:10),child:rankRow(e.key+1,e.value,false))),
- primaryAction(t('online'),()=>openOnline(c),Icons.people_alt_outlined),if(classroom!=null)...[const SizedBox(height:12),primaryAction('Explore sample classroom',()=>openSampleClassroom(c),Icons.groups_outlined)],const SizedBox(height:8),Text(['Practice ranking • sample classmates','Classifica di prova • compagni di esempio','Clasificación de práctica • ejemplos','Classement de pratique • exemples','Übungsrangliste • Beispielprofile'][langs.keys.toList().indexOf(lang)],textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:10)),
+ const SizedBox(height:20),panel([Row(children:[const RadTrophy(size:72),const SizedBox(width:16),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$points',style:const TextStyle(fontSize:32,fontWeight:FontWeight.bold)),const Text('Points earned'),Text('${filtered.length} completed local challenges',style:const TextStyle(fontSize:12))]))])]),const SizedBox(height:14),
+ primaryAction(t('online'),()=>openOnline(c),Icons.people_alt_outlined),
  ]);
  }
- Widget rankRow(int n,(String,int,int) entry,bool isYou)=>Container(height:68,padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:isYou?Colors.white:mint,borderRadius:BorderRadius.circular(19),border:isYou?Border.all(color:const Color(0xffededed),width:2):null),child:Row(children:[SizedBox(width:23,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$n',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),Icon(n.isEven?Icons.arrow_drop_down:Icons.arrow_drop_up,color:n.isEven?const Color(0xffee8e72):const Color(0xffedc413),size:21)])),const SizedBox(width:9),avatar(entry.$3,46),const SizedBox(width:12),Expanded(child:Text(entry.$1,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w500))),Container(width:66,height:26,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xffdce7fa),borderRadius:BorderRadius.circular(20)),child:Text('${entry.$2}',style:const TextStyle(fontSize:12)))]));
- Widget podium(int n,(String,int,int) entry,Color color,double size)=>Column(mainAxisSize:MainAxisSize.min,children:[
- if(n==1)const RadTrophy(size:46)else const SizedBox(height:40),
- Stack(alignment:Alignment.bottomCenter,clipBehavior:Clip.none,children:[Container(width:size+8,height:size+8,padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:3)),child:avatar(entry.$3,size)),Positioned(bottom:-11,child:Container(width:31,height:31,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[color.withValues(alpha:.66),color])),child:Text('$n',style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w600))))]),
- const SizedBox(height:18),Text(entry.$1,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w600))]);
- Future<void> openSampleClassroom(BuildContext c)async{
- try{final sample=await cloud.publicRead('radiology_trivia_sample_study');if(!c.mounted)return;Navigator.of(c).push<void>(MaterialPageRoute(builder:(_)=>SampleClassroomScreen(bank:questions,study:sample,classroom:classroom??{})));}catch(_){if(c.mounted)ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content:Text('Sample classroom unavailable offline')));}
- }
  Widget profile(BuildContext c)=>ListView(padding:const EdgeInsets.fromLTRB(24,38,24,24),children:[
- pageTitle(t('profile'),Icons.person_outline),if(classroom!=null)...[primaryAction('Explore sample classroom',()=>openSampleClassroom(c),Icons.groups_outlined),const SizedBox(height:12)],
+ pageTitle(t('profile'),Icons.person_outline),
  panel([ListTile(contentPadding:EdgeInsets.zero,title:Text(t('language')),leading:const Icon(Icons.language,color:blue),trailing:DropdownButton<String>(value:lang,items:langs.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value,style:const TextStyle(fontSize:13)))).toList(),onChanged:(v){if(v!=null)saveLocale(v);})),
  const Divider(),ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.logout,color:blue),title:Text(t('logout')),onTap:()async{if(studyOwner!=null)await setStudyAccount(null,null);OnlineScreen.clearSession();if(mounted)setState((){signed=false;tab=2;});})]),
  const SizedBox(height:16),primaryAction(t('stats'),()=>openStats(c),Icons.bar_chart_rounded),
